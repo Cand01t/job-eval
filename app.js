@@ -47,25 +47,22 @@ function render() {
 /* Màu điểm: >=8 xanh lá · 7–7.9 xanh ngọc · 5–6.9 cam · <5 đỏ */
 function tone(v) { v = Number(v); return v >= 8 ? 's-hi' : v >= 7 ? 's-ok' : v >= 5 ? 's-mid' : 's-lo'; }
 
-/* Đếm ngược tới lượt chấm kế tiếp. Phải khớp lịch của scheduled task (giờ Việt Nam). */
-var RUNS = [[7, 47], [10, 47], [13, 47], [16, 47], [19, 47]];
-function nextRun() {
-  var vn = new Date(Date.now() + 7 * 3600e3);                       // "giờ VN" biểu diễn bằng các trường UTC
-  var base = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate());
-  for (var d = 0; d < 2; d++) for (var i = 0; i < RUNS.length; i++) {
-    var t = base + d * 864e5 + (RUNS[i][0] * 60 + RUNS[i][1]) * 6e4;
-    if (t > vn.getTime()) return { at: t - 7 * 3600e3, hhmm: (RUNS[i][0] < 10 ? '0' : '') + RUNS[i][0] + ':' + RUNS[i][1], tomorrow: d === 1 };
-  }
-}
+/* Trạng thái hàng đợi: Claude được gọi ngay khi có job mới; 21:47 mỗi tối có 1 lượt quét dự phòng */
 function tick() {
   var el = $('qNote'); if (!el) return;
-  var nx = nextRun(), mins = Math.max(0, Math.ceil((nx.at - Date.now()) / 6e4));
-  var left = mins >= 60 ? Math.floor(mins / 60) + ' giờ ' + (mins % 60) + ' phút' : mins + ' phút';
-  var n = items.filter(function (x) { return x.status === 'Chờ'; }).length;
-  el.innerHTML = '⏱ Lượt chấm tiếp theo: <b>' + nx.hhmm + (nx.tomorrow ? ' sáng mai' : '') + '</b> (còn ' + left + ')' +
-    (n ? ' · <b>' + n + '</b> job đang chờ' : ' · hàng đợi trống');
+  var wait = items.filter(function (x) { return x.status === 'Chờ'; }).length;
+  var run = items.filter(function (x) { return x.status === 'Đang chấm'; }).length;
+  var h = run ? '⚙️ Claude đang chấm <b>' + run + '</b> job' : wait ? '⏳ <b>' + wait + '</b> job đang chờ Claude nhận' : '✅ Hàng đợi trống';
+  h += '<br><small>Claude bắt đầu chấm ngay khi có job mới. Lượt quét dự phòng: 21:47 mỗi tối.</small>';
+  if (wait && !run) h += '<br><button id="kickBtn" class="btn ghost" type="button" style="margin-top:8px;padding:9px">Gọi Claude chấm ngay</button>';
+  el.innerHTML = h;
+  var kb = $('kickBtn');
+  if (kb) kb.onclick = function () {
+    kb.disabled = true; kb.textContent = 'Đang gọi...';
+    api('kick').then(function (r) { toast(r.ok ? 'Đã gọi Claude, kết quả sẽ tự hiện' : r.error); })
+      .catch(function (e) { toast(e.message); }).then(function () { kb.disabled = false; kb.textContent = 'Gọi Claude chấm ngay'; });
+  };
 }
-setInterval(tick, 30000);
 
 function renderDetail(x) {
   $('home').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
@@ -74,7 +71,7 @@ function renderDetail(x) {
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
 
   if (x.status === 'Chờ' || x.status === 'Đang chấm') {
-    h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ lượt chấm kế tiếp (khoảng 8h, 11h, 14h, 17h, 20h). Có thể đóng app, xong sẽ có thông báo.' : 'Claude đang chấm job này.') + '</p></div>';
+    h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p></div>';
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
@@ -134,7 +131,7 @@ function submit(link, jd) {
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc JD...';
   api('enqueue', link, jd || '').then(function (it) {
     $('link').value = ''; $('jd').value = ''; $('jdBox').open = false;
-    toast(it.duplicate ? 'Job này đã có trong hàng đợi' : 'Đã xếp hàng: ' + (it.title || 'job mới'));
+    toast(it.duplicate ? 'Job này đã có trong hàng đợi' : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
     items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render(); refresh(true);
   }).catch(function (e) {
     toast(e.message); if (/JD/.test(e.message)) $('jdBox').open = true;
