@@ -42,7 +42,7 @@ function render() {
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + pill(x) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>';
   var n = items.filter(function (x) { return x.status === 'Chờ'; }).length;
-  $('qNote').textContent = n ? n + ' job đang chờ. Claude chấm mỗi giờ (7h–23h), xong sẽ có thông báo.' : '';
+  $('qNote').textContent = n ? n + ' job đang chờ. Lượt chấm kế tiếp vào khoảng 8h, 11h, 14h, 17h hoặc 20h, xong sẽ có thông báo.' : '';
 }
 
 function renderDetail(x) {
@@ -52,7 +52,7 @@ function renderDetail(x) {
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
 
   if (x.status === 'Chờ' || x.status === 'Đang chấm') {
-    h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ lượt chấm kế tiếp (mỗi giờ, 7h–23h). Có thể đóng app, xong sẽ có thông báo.' : 'Claude đang chấm job này.') + '</p></div>';
+    h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ lượt chấm kế tiếp (khoảng 8h, 11h, 14h, 17h, 20h). Có thể đóng app, xong sẽ có thông báo.' : 'Claude đang chấm job này.') + '</p></div>';
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
