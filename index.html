@@ -59,40 +59,45 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .hist a:first-child{border-top:0}.hist small{color:var(--mute)}
 #gGate{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;padding:24px;text-align:center}
 .hide{display:none!important}
+.pill.wait{background:var(--line);color:var(--mute)}.pill.run{background:#fef3c7;color:#92400e}.pill.ok{background:var(--teal2);color:var(--teal)}.pill.bad{background:#fee2e2;color:#b91c1c}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.item:first-child{border-top:0}.item .t{min-width:0}.item .t b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis}.item small{color:var(--mute);font-size:12px}
+.item .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.item .sc{font-size:18px;color:var(--teal)}
+.back{background:none;border:0;color:var(--teal);font:600 15px system-ui;padding:6px 0}
+.lnk{color:var(--teal);font-size:14px}.lnk.bad{color:var(--bad)}
+.hd{display:flex;justify-content:space-between;align-items:center}.hd h3{margin:0}
+#syncPill{font-size:12px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
+#toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
 <div id="gGate"><h2>Job Eval</h2><p>Đăng nhập bằng Gmail để dùng app</p><div id="gBtn"></div></div>
-
-<header><h1>Job Eval</h1><button id="histBtn" type="button">Lịch sử</button></header>
+<header><h1>Job Eval</h1><button id="refBtn" type="button">Làm mới</button></header>
 <main>
-  <section id="formCard" class="card">
-    <label for="link">Link job (LinkedIn hoặc trang tuyển dụng)</label>
-    <textarea id="link" rows="2" placeholder="https://www.linkedin.com/jobs/view/..."></textarea>
-    <details id="jdBox"><summary>Dán JD thủ công (khi link bị chặn)</summary>
-      <textarea id="jd" rows="7" placeholder="Dán toàn bộ mô tả công việc..." style="margin-top:8px"></textarea>
-    </details>
-    <button id="goBtn" class="btn" type="button">Chấm CV cho job này</button>
-    <p class="note">Mỗi lần chấm gọi Claude API 3 lần (tính phí theo token), mất khoảng 1–3 phút.</p>
-  </section>
-
-  <section id="progCard" class="card hide">
-    <div id="jobHead" class="job"></div>
-    <ul class="steps" id="steps"></ul>
-    <p id="progErr" class="err hide"></p>
-    <div class="row"><button id="retryBtn" class="btn hide" type="button">Thử lại bước này</button></div>
-  </section>
-
-  <section id="resCard" class="hide"></section>
-
-  <section id="histCard" class="card hide"><h3>Lịch sử chấm (trên máy này)</h3><div id="hist" class="hist"></div></section>
+  <div id="home">
+    <section class="card">
+      <label for="link">Link job (LinkedIn hoặc trang tuyển dụng)</label>
+      <textarea id="link" rows="2" placeholder="https://www.linkedin.com/jobs/view/..."></textarea>
+      <details id="jdBox"><summary>Dán JD thủ công (khi link bị chặn)</summary>
+        <textarea id="jd" rows="7" placeholder="Dán toàn bộ mô tả công việc..." style="margin-top:8px"></textarea>
+      </details>
+      <button id="goBtn" class="btn" type="button">Xếp hàng chấm CV</button>
+      <p class="note">Claude chấm bằng gói Pro mỗi giờ (7h–23h), kết quả có trong vòng khoảng 1 giờ.</p>
+    </section>
+    <section class="card">
+      <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
+      <p id="qNote" class="note"></p>
+      <div id="list"></div>
+    </section>
+  </div>
+  <div id="detail" class="hide"></div>
 </main>
-
 <div class="apply" id="applyBar"><div class="inner">
   <p id="applyMsg">Anh đã nộp đơn cho job này chưa?</p>
   <div class="row"><button class="btn ghost" id="notYet" type="button">Chưa apply</button><button class="btn" id="didApply" type="button">Đã apply</button></div>
 </div></div>
-
+<div id="toast"></div>
 <script>
 /* ==== Đăng nhập Google (giống app Chi tiêu) ==== */
 var AUTH = (function () {
@@ -147,152 +152,8 @@ function api(fn) {
   return go(false);
 }
 
-/* ==== App ==== */
-var $ = function (id) { return document.getElementById(id); };
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function todayISO() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
-
-var STEPS = [
-  { fn: 'startRun', label: 'Đọc job post' },
-  { fn: 'analyze', label: 'Phân tích yêu cầu & gaps' },
-  { fn: 'buildResume', label: 'Chọn kinh nghiệm, viết CV' },
-  { fn: 'exportResume', label: 'Xuất .docx/PDF, ép 2 trang' },
-  { fn: 'score', label: 'Chấm CV đã xuất' }
-];
-var cur = null;   // lần chạy hiện tại
-
-function hist() { try { return JSON.parse(localStorage.getItem('runs') || '[]'); } catch (e) { return []; } }
-function saveCur() {
-  var h = hist().filter(function (r) { return r.id !== cur.id; });
-  h.unshift(cur); h = h.slice(0, 30);
-  try { localStorage.setItem('runs', JSON.stringify(h)); } catch (e) {}
-}
-
-function drawSteps() {
-  $('steps').innerHTML = STEPS.map(function (s, i) {
-    var st = i < cur.step ? 'done' : i === cur.step ? (cur.err ? 'err' : (cur.busy ? 'run' : '')) : '';
-    return '<li class="' + st + '"><i>' + (st === 'done' ? '✓' : st === 'err' ? '!' : '') + '</i>' + s.label + '</li>';
-  }).join('');
-  $('jobHead').innerHTML = cur.title ? '<h2>' + esc(cur.title) + '</h2><p>' + esc(cur.company || '') + '</p>' : '';
-  $('progErr').textContent = cur.err || ''; $('progErr').classList.toggle('hide', !cur.err);
-  $('retryBtn').classList.toggle('hide', !cur.err);
-}
-
-function start(link, jd) {
-  if (!link && !(jd && jd.length > 200)) { alert('Dán link job hoặc nội dung JD trước đã.'); return; }
-  cur = { id: null, link: link, jd: jd, step: 0, busy: false, err: '', runDate: todayISO(), applied: null };
-  $('resCard').classList.add('hide'); $('histCard').classList.add('hide'); $('applyBar').style.display = 'none';
-  $('progCard').classList.remove('hide'); $('goBtn').disabled = true;
-  next();
-}
-
-function next() {
-  if (cur.step >= STEPS.length) { $('goBtn').disabled = false; saveCur(); showResult(); return; }
-  var s = STEPS[cur.step];
-  cur.busy = true; cur.err = ''; drawSteps();
-  var p = s.fn === 'startRun' ? api('startRun', cur.link, cur.jd || '') : api(s.fn, cur.id);
-  p.then(function (r) {
-    if (s.fn === 'startRun') { cur.id = r.id; cur.link = r.link; cur.title = r.title; cur.company = r.company; }
-    if (s.fn === 'analyze') { cur.title = r.title || cur.title; cur.company = r.company || cur.company; cur.analysis = r; }
-    if (s.fn === 'buildResume') { cur.changes = r.changes; cur.warnings = r.warnings; cur.cvTitle = r.title; }
-    if (s.fn === 'exportResume') { cur.files = r.files; cur.pages = r.pages; cur.fontPt = r.fontPt; cur.trimmed = r.trimmed; }
-    if (s.fn === 'score') { cur.score = r; }
-    cur.step++; cur.busy = false; next();
-  }).catch(function (e) {
-    cur.busy = false; cur.err = e.message;
-    if (cur.step === 0) { $('jdBox').open = /JD/.test(e.message); }
-    if (/hết hạn \(quá 6 giờ\)/.test(e.message)) { cur.step = 0; cur.id = null; }
-    $('goBtn').disabled = false; drawSteps();
-  });
-}
-
-function showResult() {
-  $('progCard').classList.add('hide');
-  var s = cur.score || {}, a = cur.analysis || {};
-  var html = '';
-  html += '<div class="card"><div class="job"><h2>' + esc(cur.title) + '</h2><p>' + esc(cur.company) + ' · chấm ngày ' + esc(cur.runDate) +
-          (cur.applied ? ' · <span class="pill">Đã apply ' + esc(cur.applied) + '</span>' : '') + '</p></div>';
-  html += '<div class="score" style="margin-top:12px"><div class="big">' + (s.overall != null ? s.overall : '–') + '<small>/10</small></div>' +
-          '<div><b>' + esc(s.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(s.verdict || '') + '</div></div></div>';
-  html += '<div class="kpis"><div class="kpi"><b>' + s.jobFit + '%</b><span>Job fit</span></div><div class="kpi"><b>' + s.quality +
-          '</b><span>Chất lượng ' + s.passed + '/22</span></div><div class="kpi"><b>' + s.interview + '%</b><span>Khả năng phỏng vấn</span></div></div>';
-  html += '<p class="note">Bắt buộc ' + s.required + '% · Kinh nghiệm ' + s.experience + '% · Quy mô ' + s.scope + '%</p></div>';
-
-  if (cur.files) {
-    html += '<div class="card files"><h3>CV đã xuất</h3><div class="row"><a class="main" href="' + esc(cur.files.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' +
-            '<a href="' + esc(cur.files.pdf) + '" target="_blank" rel="noopener">PDF</a><a href="' + esc(cur.files.doc) + '" target="_blank" rel="noopener">Sửa (Docs)</a></div>' +
-            '<p class="note">' + cur.pages + ' trang · Calibri ' + cur.fontPt + 'pt' + (cur.trimmed && cur.trimmed.length ? ' · đã cắt ' + cur.trimmed.length + ' bullet để vừa 2 trang' : '') + '</p>';
-    (cur.warnings || []).forEach(function (w) { html += '<p class="warn">⚠ ' + esc(w) + '</p>'; });
-    html += '</div>';
-  }
-
-  var gaps = s.residualGaps || [];
-  html += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>';
-  if (!gaps.length) html += '<p class="note">Không còn gap quan trọng.</p>';
-  gaps.forEach(function (g) {
-    html += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div><div>' + esc(g.close) + '</div>' +
-            (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') + '</div>';
-  });
-  html += '</div>';
-
-  html += '<div class="card"><h3>Gợi ý chỉnh tiếp</h3><ul class="sug">' + (s.suggestions || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
-  if ((s.practiceNotes || []).length) html += '<details><summary>Tiêu chí chưa đạt (' + s.failed.length + ')</summary><ul class="sug">' +
-    s.practiceNotes.map(function (n) { return '<li>#' + esc(n.n) + ': ' + esc(n.note) + '</li>'; }).join('') + '</ul></details>';
-  if ((cur.changes || []).length) html += '<details><summary>CV đã thay đổi gì</summary><ul class="sug">' + cur.changes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
-  if (a.keywords) html += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(a.keywords.join(' · ')) + '</p></details>';
-  html += '<p class="note"><a href="' + esc(cur.link) + '" target="_blank" rel="noopener" style="color:var(--teal)">Mở job post</a></p></div>';
-
-  $('resCard').innerHTML = html; $('resCard').classList.remove('hide');
-  showApply();
-  window.scrollTo(0, 0);
-}
-
-function showApply() {
-  var bar = $('applyBar');
-  if (cur.applied) { bar.style.display = 'none'; return; }
-  $('applyMsg').textContent = cur.applied === false ? 'Đánh dấu chưa apply. Nộp rồi thì bấm Đã apply.' : 'Anh đã nộp đơn cho job này chưa?';
-  $('notYet').classList.toggle('hide', cur.applied === false);
-  bar.style.display = 'block';
-}
-
-$('didApply').onclick = function () {
-  var b = this; b.disabled = true; b.textContent = 'Đang lưu...';
-  api('markApplied', { title: cur.title, company: cur.company, link: cur.link, score: cur.score ? cur.score.overall : '', runDate: cur.runDate })
-    .then(function (r) { cur.applied = r.applyDate; saveCur(); showResult(); })
-    .catch(function (e) { alert('Chưa lưu được: ' + e.message); })
-    .then(function () { b.disabled = false; b.textContent = 'Đã apply'; });
-};
-$('notYet').onclick = function () { cur.applied = false; saveCur(); showApply(); };
-$('goBtn').onclick = function () { start($('link').value.trim(), $('jd').value.trim()); };
-$('retryBtn').onclick = function () { $('goBtn').disabled = true; if (cur.step === 0) { cur.link = $('link').value.trim() || cur.link; cur.jd = $('jd').value.trim(); } next(); };
-
-$('histBtn').onclick = function () {
-  var h = hist(), box = $('histCard');
-  if (!box.classList.contains('hide')) { box.classList.add('hide'); return; }
-  $('hist').innerHTML = h.length ? h.map(function (r, i) {
-    return '<a href="#" data-i="' + i + '"><span>' + esc(r.title || r.link) + '<br><small>' + esc(r.company || '') + ' · ' + esc(r.runDate) + '</small></span>' +
-      '<span style="text-align:right"><b>' + (r.score ? r.score.overall : '–') + '</b><br><small>' + (r.applied ? 'Đã apply' : 'Chưa') + '</small></span></a>';
-  }).join('') : '<p class="note">Chưa có lần chấm nào.</p>';
-  box.classList.remove('hide'); box.scrollIntoView({ behavior: 'smooth' });
-};
-$('hist').onclick = function (e) {
-  var a = e.target.closest('a'); if (!a) return; e.preventDefault();
-  cur = hist()[Number(a.dataset.i)]; $('histCard').classList.add('hide');
-  if (cur.score) showResult(); else { $('progCard').classList.remove('hide'); drawSteps(); }
-};
-
-/* Chia sẻ link từ app LinkedIn vào Job Eval → chạy luôn */
-(function () {
-  var q = new URLSearchParams(location.search), raw = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' ');
-  var m = raw.match(/https?:\/\/\S+/);
-  if (m) {
-    history.replaceState(null, '', location.pathname);
-    $('link').value = m[0];
-    document.addEventListener('DOMContentLoaded', function () { start(m[0], ''); });
-  }
-})();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
+<script src="app.js"></script>
 <script src="https://accounts.google.com/gsi/client" async onload="gisLoaded()"></script>
 </body>
 </html>
