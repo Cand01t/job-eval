@@ -37,13 +37,35 @@ function render() {
   $('detail').classList.add('hide'); $('applyBar').style.display = 'none';
   $('home').classList.remove('hide');
   $('list').innerHTML = items.length ? items.map(function (x) {
-    var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc">' + esc(x.overall) + '</b>' : '';
+    var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + pill(x) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>';
-  var n = items.filter(function (x) { return x.status === 'Chờ'; }).length;
-  $('qNote').textContent = n ? n + ' job đang chờ. Lượt chấm kế tiếp vào khoảng 8h, 11h, 14h, 17h hoặc 20h, xong sẽ có thông báo.' : '';
+  tick();
 }
+
+/* Màu điểm: >=8 xanh lá · 7–7.9 xanh ngọc · 5–6.9 cam · <5 đỏ */
+function tone(v) { v = Number(v); return v >= 8 ? 's-hi' : v >= 7 ? 's-ok' : v >= 5 ? 's-mid' : 's-lo'; }
+
+/* Đếm ngược tới lượt chấm kế tiếp. Phải khớp lịch của scheduled task (giờ Việt Nam). */
+var RUNS = [[7, 47], [10, 47], [13, 47], [16, 47], [19, 47]];
+function nextRun() {
+  var vn = new Date(Date.now() + 7 * 3600e3);                       // "giờ VN" biểu diễn bằng các trường UTC
+  var base = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate());
+  for (var d = 0; d < 2; d++) for (var i = 0; i < RUNS.length; i++) {
+    var t = base + d * 864e5 + (RUNS[i][0] * 60 + RUNS[i][1]) * 6e4;
+    if (t > vn.getTime()) return { at: t - 7 * 3600e3, hhmm: (RUNS[i][0] < 10 ? '0' : '') + RUNS[i][0] + ':' + RUNS[i][1], tomorrow: d === 1 };
+  }
+}
+function tick() {
+  var el = $('qNote'); if (!el) return;
+  var nx = nextRun(), mins = Math.max(0, Math.ceil((nx.at - Date.now()) / 6e4));
+  var left = mins >= 60 ? Math.floor(mins / 60) + ' giờ ' + (mins % 60) + ' phút' : mins + ' phút';
+  var n = items.filter(function (x) { return x.status === 'Chờ'; }).length;
+  el.innerHTML = '⏱ Lượt chấm tiếp theo: <b>' + nx.hhmm + (nx.tomorrow ? ' sáng mai' : '') + '</b> (còn ' + left + ')' +
+    (n ? ' · <b>' + n + '</b> job đang chờ' : ' · hàng đợi trống');
+}
+setInterval(tick, 30000);
 
 function renderDetail(x) {
   $('home').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
@@ -56,7 +78,7 @@ function renderDetail(x) {
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
-    h += '<div class="score"><div class="big">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
+    h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b>' + esc(x.quality) + '</b><span>Chất lượng' +
          (r.passed != null ? ' ' + esc(r.passed) + '/22' : '') + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
     if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
