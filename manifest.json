@@ -1,6 +1,6 @@
 {
-  "name": "Job Eval",
-  "short_name": "Job Eval",
+  "name": "Hireable",
+  "short_name": "Hireable",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

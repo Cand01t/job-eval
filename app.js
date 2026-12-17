@@ -1,4 +1,4 @@
-/* ==== Job Eval: chế độ hàng đợi ====
+/* ==== Hireable: chế độ hàng đợi ====
    App gửi link → backend đọc JD và ghi vào tab Queue → scheduled task Claude (mỗi giờ)
    chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
 var $ = function (id) { return document.getElementById(id); };
@@ -140,7 +140,7 @@ function submit(link, jd) {
 $('goBtn').onclick = function () { submit($('link').value.trim(), $('jd').value.trim()); };
 $('refBtn').onclick = function () { refresh(false); };
 
-/* Share link từ app LinkedIn vào Job Eval → xếp hàng luôn */
+/* Share link từ app LinkedIn vào Hireable → xếp hàng luôn */
 (function () {
   var q = new URLSearchParams(location.search), raw = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' ');
   var m = raw.match(/https?:\/\/\S+/);
