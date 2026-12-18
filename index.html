@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.11 (18/12/2026)';
+var APP_VERSION = '1.12 (18/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -84,6 +84,12 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 @media (prefers-color-scheme:dark){.pill.app{background:#3a2014;color:#ffa47f}.pill.int{background:#2a1f45;color:#c4b5fd}.pill.win{background:#14301f;color:#86efac}}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
 .foot{text-align:center;font-size:12px;color:var(--mute);margin:24px 0 8px;line-height:1.9}.foot a{color:var(--teal);font-weight:600}
+.notice{background:var(--teal2);border-radius:10px;padding:9px 11px;margin:10px 0;font-size:14px}
+textarea.ans,#revNote{margin-top:8px;font-size:14px}
+.ver{border-top:1px solid var(--line);padding:10px 0}.ver:first-of-type{border-top:0;padding-top:4px}
+.ver .vh{display:flex;align-items:center;gap:8px}.ver small{color:var(--mute);display:block;margin:2px 0 8px}
+.ver .sc{font-size:13px;padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}
+.delta{font-size:12px;font-weight:700;color:var(--mute)}.delta.up{color:#15803d}.delta.down{color:#b91c1c}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>

@@ -6,7 +6,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function 
 var items = [], openId = null, pollTimer = null, loading = false, showHidden = false;
 /* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
 var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
-var STAGE_CLS = { 'Chờ': 'wait', 'Đang chấm': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
+var STAGE_CLS = { 'Chờ': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
                   'Đã bị từ chối': 'bad', 'Đã nhận offer': 'win', 'Từ chối offer': 'mute', 'Lỗi': 'bad' };
 var HIDDEN = ['Không apply', 'Đã bị từ chối'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
@@ -14,13 +14,18 @@ function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
 
-function pending() { return items.some(function (x) { return x.status === 'Chờ' || x.status === 'Đang chấm'; }); }
+function pending() { return items.some(function (x) { return /^(Chờ|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
+/* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
+var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
+function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
 
 function refresh(quiet) {
   if (loading) return; loading = true;
   if (!quiet) $('syncPill').classList.remove('hide');
   api('list').then(function (r) {
     items = r || []; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+    var f = document.activeElement;
+    if (openId && f && f.tagName === 'TEXTAREA' && $('detail').contains(f)) return;   // đang gõ thì không vẽ lại
     render();
   }).catch(function (e) { if (!quiet) toast('Không tải được danh sách: ' + e.message); })
     .then(function () { loading = false; $('syncPill').classList.add('hide'); schedule(); });
@@ -34,7 +39,7 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
 function pill(x) {
-  var label = x.status === 'Đang chấm' ? 'Đang chấm' : disp(x);
+  var label = x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? 'Đang sửa' : disp(x);
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
 }
 
@@ -62,7 +67,10 @@ function tick() {
   var el = $('qNote'); if (!el) return;
   var wait = items.filter(function (x) { return x.status === 'Chờ'; }).length;
   var run = items.filter(function (x) { return x.status === 'Đang chấm'; }).length;
-  var h = run ? '⚙️ Claude đang chấm <b>' + run + '</b> job' : wait ? '⏳ <b>' + wait + '</b> job đang chờ Claude nhận' : '✅ Hàng đợi trống';
+  var fix = items.filter(function (x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status); }).length;
+  wait += items.filter(function (x) { return x.status === 'Chờ sửa'; }).length;
+  var h = run || fix ? '⚙️ Claude đang ' + (run ? 'chấm <b>' + run + '</b> job' : '') + (run && fix ? ', ' : '') + (fix ? 'sửa <b>' + fix + '</b> CV' : '')
+        : wait ? '⏳ <b>' + wait + '</b> job đang chờ Claude nhận' : '✅ Hàng đợi trống';
   h += '<br><small>Claude bắt đầu chấm ngay khi có job mới.</small>';
   if (wait && !run) h += '<br><button id="kickBtn" class="btn ghost" type="button" style="margin-top:8px;padding:9px">Gọi Claude chấm ngay</button>';
   el.innerHTML = h;
@@ -79,7 +87,8 @@ function renderDetail(x) {
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
-  if (x.status === 'Xong') {
+  var done = x.status === 'Xong' || x.revising;
+  if (done) {
     var cur = disp(x);
     h += '</div><div class="card"><h3>Trạng thái</h3><div class="chips">' + STAGES.map(function (s) {
       return '<button type="button" class="chip ' + (STAGE_CLS[s] || '') + (s === cur ? ' on' : '') + '" data-st="' + esc(s) + '"' + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</button>';
@@ -91,25 +100,28 @@ function renderDetail(x) {
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
+    if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b>' + esc(x.quality) + '</b><span>Chất lượng' +
          (r.passed != null ? ' ' + esc(r.passed) + '/22' : '') + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
     if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
     h += '</div>';
-    if (x.docx || x.pdf) h += '<div class="card files"><h3>CV đã xuất</h3><div class="row">' +
-      (x.docx ? '<a class="main" href="' + esc(x.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
-      (x.pdf ? '<a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>' +
-      (r.pages ? '<p class="note">' + esc(r.pages) + ' trang</p>' : '') + '</div>';
+    h += versionsCard(x, r);
     var gaps = r.residual_gaps || [];
     h += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>' + (gaps.length ? '' : '<p class="note">Không còn gap quan trọng.</p>');
-    gaps.forEach(function (g) {
+    var dr = drafts[x.id] || { a: {}, note: '' }, lock = x.revising ? ' disabled' : '';
+    gaps.forEach(function (g, i) {
       h += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div><div>' + esc(g.close) + '</div>' +
-           (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') + '</div>';
+           (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') +
+           '<textarea class="ans" data-i="' + i + '" rows="2" placeholder="Trả lời bằng chi tiết thật: làm gì, quy mô, con số. Bỏ trống nếu không có."' + lock + '>' + esc(dr.a[i] || '') + '</textarea></div>';
     });
+    h += '<div class="gap"><b>Yêu cầu sửa khác</b><textarea id="revNote" rows="3" placeholder="VD: đổi title thành Brand Manager, bỏ bullet Year-End Party, nhấn mạnh kinh nghiệm APAC..."' + lock + '>' + esc(dr.note || '') + '</textarea></div>' +
+         '<button class="btn" id="revBtn" type="button"' + lock + '>' + (x.revising ? 'Claude đang sửa…' : 'Gửi Claude sửa & chấm lại') + '</button>' +
+         '<p class="note">Gom hết câu trả lời và yêu cầu rồi gửi một lần: mỗi lần gửi tốn một lượt chạy Claude. Thông tin anh trả lời cho câu hỏi gap sẽ được lưu vào tab "Bank mới" để dùng cho các job sau.</p>';
     h += '</div><div class="card"><h3>Gợi ý chỉnh tiếp</h3><ul class="sug">' + (r.suggestions || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
     if ((r.changes || []).length) h += '<details><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
     if ((r.keywords || []).length) h += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
-    h += '<p class="note">Trả lời câu hỏi gap: mở Claude, chạy /resume-evaluator với link này và gửi câu trả lời để chấm lại.</p></div>';
+    h += '</div>';
   }
   h += '<div class="card"><a href="' + esc(x.link) + '" target="_blank" rel="noopener" class="lnk">Mở job post</a>' +
        (x.status !== 'Đang chấm' ? ' · <a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a>' : '') + '</div>';
@@ -118,8 +130,46 @@ function renderDetail(x) {
   Array.prototype.forEach.call(d.querySelectorAll('.chip[data-st]'), function (b) {
     b.onclick = function () { pickStage(x, b.getAttribute('data-st'), b); };
   });
+  Array.prototype.forEach.call(d.querySelectorAll('textarea.ans'), function (t) {
+    t.oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); };
+  });
+  if ($('revNote')) $('revNote').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.note = this.value; saveDrafts(); };
+  if ($('revBtn')) $('revBtn').onclick = function () { sendRevision(x, this); };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
+}
+
+function versionsCard(x, r) {
+  var vs = (x.versions || []).slice();
+  if (!vs.length && (x.docx || x.pdf)) vs = [{ v: 1, overall: x.overall, docx: x.docx, pdf: x.pdf, at: x.updated || x.created }];
+  if (!vs.length) return '';
+  vs.sort(function (p, q) { return q.v - p.v; });
+  var h = '<div class="card files"><h3>Phiên bản CV (' + vs.length + ')</h3>';
+  vs.forEach(function (v, i) {
+    var prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
+    h += '<div class="ver' + (i === 0 ? ' cur' : '') + '"><div class="vh"><b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
+         (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
+         (delta != null ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div>' +
+         '<small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
+         '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
+         (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div></div>';
+  });
+  return h + '</div>';
+}
+
+function sendRevision(x, btn) {
+  var gaps = (x.result || {}).residual_gaps || [], dr = drafts[x.id] || { a: {}, note: '' };
+  var answers = gaps.map(function (g, i) { return { requirement: g.requirement, question: g.question, answer: (dr.a[i] || '').trim() }; })
+                    .filter(function (a) { return a.answer; });
+  var note = (dr.note || '').trim();
+  if (!answers.length && !note) { toast('Nhập ít nhất một câu trả lời hoặc yêu cầu sửa'); return; }
+  btn.disabled = true; btn.textContent = 'Đang gửi...';
+  api('requestRevision', x.id, { answers: answers, note: note }).then(function (it) {
+    delete drafts[x.id]; saveDrafts();
+    items = items.map(function (y) { return y.id === it.id ? it : y; });
+    toast(it.fire && !it.fire.ok ? 'Đã lưu yêu cầu, nhưng ' + it.fire.error : 'Đã gửi, Claude đang sửa CV');
+    render(); refresh(true);
+  }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Gửi Claude sửa & chấm lại'; });
 }
 
 function pickStage(x, s, btn) {
