@@ -148,9 +148,11 @@ function renderDetail(x) {
   if ($('fixJd')) $('fixJd').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.jd = this.value; saveDrafts(); };
   if ($('fixJdBtn')) $('fixJdBtn').onclick = function () {
     var t = $('fixJd').value.trim();
-    if (t.length < 200) { toast('JD quá ngắn, dán đầy đủ nội dung tin tuyển dụng'); return; }
-    this.disabled = true; this.textContent = 'Đang gửi...';
-    act(api('setJD', x.id, t), 'Đã nhận JD, Claude sẽ chấm ngay');
+    var isLink = t.length < 600 && /https?:\/\/\S+/.test(t), b = this;
+    if (!isLink && t.length < 200) { toast('JD quá ngắn, dán đầy đủ nội dung tin tuyển dụng hoặc một link'); return; }
+    b.disabled = true; b.textContent = isLink ? 'Đang đọc JD từ link...' : 'Đang gửi...';
+    api('setJD', x.id, t).then(function (it) { delete (drafts[x.id] || {}).jd; saveDrafts(); toast(it.status === 'Chờ JD' ? 'LinkedIn đang tạm chặn, app sẽ tự đọc lại JD sau' : 'Đã có JD, Claude sẽ chấm ngay'); refresh(true); })
+      .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Gửi & chấm'; });
   };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
@@ -207,8 +209,8 @@ function goBack() { if (history.state && history.state.job) history.back(); else
 window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || null; render(); window.scrollTo(0, 0); });
 
 function jdBox(x) {
-  return '<label for="fixJd">Dán nội dung JD</label><textarea id="fixJd" rows="6" placeholder="Copy toàn bộ phần mô tả công việc và yêu cầu từ tin tuyển dụng">' + esc((drafts[x.id] || {}).jd || '') + '</textarea>' +
-    '<button class="btn" id="fixJdBtn" type="button">Gửi JD & chấm</button>';
+  return '<label for="fixJd">Dán nội dung JD, hoặc link tới tin tuyển dụng này ở trang khác</label><textarea id="fixJd" rows="6" placeholder="Nội dung JD, hoặc link (trang tuyển dụng của công ty, ITviec, TopCV...)">' + esc((drafts[x.id] || {}).jd || '') + '</textarea>' +
+    '<button class="btn" id="fixJdBtn" type="button">Gửi & chấm</button>';
 }
 
 function act(p, msg) {
