@@ -52,7 +52,7 @@ function render() {
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">⚠ Không nên</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job Không apply / Bị từ chối' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối)') + '</button>' : '');
   if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
@@ -102,6 +102,8 @@ function renderDetail(x) {
   } else {
     if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">⚠️ ' + esc(x.error) + '</div>';
     if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
+    var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc' };
+    if (rf.length) h += '<div class="notice" style="color:var(--bad)"><b>⚠ Không nên apply</b><ul class="sug">' + rf.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? '✓ Đạt' : esc(x.quality)) : esc(x.quality);
