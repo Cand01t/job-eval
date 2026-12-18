@@ -52,7 +52,7 @@ function render() {
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + pill(x) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job Không apply / Bị từ chối' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối)') + '</button>' : '');
   if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
