@@ -1,5 +1,5 @@
 /* Lưu sẵn giao diện để app mở nhanh; mọi lệnh chấm đều gọi backend mới */
-var CACHE = 'jobeval-v16';
+var CACHE = 'jobeval-v17';
 var SHELL = ['./', 'index.html', 'manifest.json', 'app.js', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {

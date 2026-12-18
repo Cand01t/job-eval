@@ -103,8 +103,13 @@ function renderDetail(x) {
     if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">⚠️ ' + esc(x.error) + '</div>';
     if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
-    h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b>' + esc(x.quality) + '</b><span>Chất lượng' +
-         (r.passed != null ? ' ' + esc(r.passed) + '/22' : '') + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
+    var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
+    var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? '✓ Đạt' : esc(x.quality)) : esc(x.quality);
+    h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
+         (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
+    if (seedMode) h += '<p class="note">Điểm tổng = Job fit ÷ 10. CV dựng từ CV gốc nên chất lượng chỉ kiểm tra đạt/không đạt, không cộng vào điểm.</p>';
+    if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
+    if (qc && qc.note) h += '<p class="note">' + esc(qc.note) + '</p>';
     if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
     h += '</div>';
     h += versionsCard(x, r);
