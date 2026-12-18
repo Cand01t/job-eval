@@ -208,7 +208,7 @@ function submit(link, jd, hint) {
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc JD...';
   api('enqueue', link, jd || '', hint ? { title: hint.title, company: hint.company } : null).then(function (it) {
     $('link').value = ''; $('jd').value = ''; $('jdBox').open = false;
-    toast(it.duplicate ? 'Job này đã có trong hàng đợi' : it.already ? 'Job này đã chấm rồi (mở job để chấm lại)' : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
+    toast(it.duplicate ? 'Bị từ chối: job này đang chờ chấm' : it.already ? (it.status === 'Lỗi' ? 'Bị từ chối: job này đã có (lỗi lần trước), mở job và bấm Thử lại' : 'Bị từ chối: job này đã chấm rồi') : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
     items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render(); refresh(true);
   }).catch(function (e) {
     toast(e.message); if (/JD/.test(e.message)) $('jdBox').open = true;
@@ -234,7 +234,7 @@ function submitMany(jobs) {
   api('enqueueMany', jobs.map(function (j) { return { url: j.url, title: j.title, company: j.company }; })).then(function (r) {
     var res = r.results || [], bad = res.filter(function (x) { return !x.ok; });
     var dup = res.filter(function (x) { return x.ok && (x.duplicate || x.already); });
-    var msg = 'Đã xếp hàng ' + r.added + ' job' + (dup.length ? ', ' + dup.length + ' job đã có sẵn' : '') + (bad.length ? ', ' + bad.length + ' job lỗi (giữ lại trong ô)' : '');
+    var msg = 'Đã xếp hàng ' + r.added + ' job' + (dup.length ? ', từ chối ' + dup.length + ' job đã có' : '') + (bad.length ? ', ' + bad.length + ' job lỗi (giữ lại trong ô)' : '');
     if (r.fire && !r.fire.ok) msg += '. ' + r.fire.error;
     toast(msg);
     // Giữ lại các dòng lỗi để anh xử lý tiếp (dán JD thủ công từng job)
@@ -242,7 +242,8 @@ function submitMany(jobs) {
       var j = jobs.filter(function (y) { return y.url === x.url; })[0];
       return (j ? j.line : x.url) + '\n   → ' + x.error;
     }).join('\n');
-    $('batchNote').textContent = bad.length ? 'Job lỗi: gửi lại từng link một kèm JD dán tay ở ô bên dưới.' : '';
+    $('batchNote').textContent = (dup.length ? 'Bị từ chối vì đã có: ' + dup.map(function (x) { return x.title || x.url; }).join('; ') + '. ' : '') +
+      (bad.length ? 'Job lỗi: gửi lại từng link một kèm JD dán tay ở ô bên dưới.' : '');
     refresh(true);
   }).catch(function (e) { toast(e.message); })
     .then(function () { b.disabled = false; b.textContent = 'Xếp hàng chấm CV'; });
