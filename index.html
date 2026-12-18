@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.25 (19/12/2026)';
+var APP_VERSION = '1.26 (19/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -82,6 +82,7 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .pill.ok{background:#dff1ef;color:#1f6f6f}@media (prefers-color-scheme:dark){.pill.ok{background:#14302e;color:#7fd3cf}}
 .pill.app{background:#ffe3d6;color:#9a3412}.pill.int{background:#ede9fe;color:#6d28d9}.pill.win{background:#dcfce7;color:#15803d}.pill.mute{background:var(--line);color:var(--mute)}
 @media (prefers-color-scheme:dark){.pill.app{background:#3a2014;color:#ffa47f}.pill.int{background:#2a1f45;color:#c4b5fd}.pill.win{background:#14301f;color:#86efac}}
+.sortbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--mute)}.sortbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mute);font:500 13px var(--sans)}.sortbar button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
 .foot{text-align:center;font-size:12px;color:var(--mute);margin:24px 0 8px;line-height:1.9}.foot a{color:var(--teal);font-weight:600}
 .notice{background:var(--teal2);border-radius:10px;padding:9px 11px;margin:10px 0;font-size:14px}
@@ -114,6 +115,7 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
       <p id="qNote" class="note"></p>
+      <div class="sortbar" id="sortBar"><span>Sắp xếp:</span><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button></div>
       <div id="list"></div>
     </section>
   </div>

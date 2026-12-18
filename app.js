@@ -10,6 +10,11 @@ var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wai
                   'Đã bị từ chối': 'bad', 'Đã nhận offer': 'win', 'Từ chối offer': 'mute', 'Lỗi': 'bad' };
 var HIDDEN = ['Không apply', 'Đã bị từ chối', 'Bị loại'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
+var sortBy = (function () { try { return localStorage.getItem('sortBy') || 'new'; } catch (e) { return 'new'; } })();
+$('sortBar').onclick = function (e) {
+  var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
+  sortBy = s; try { localStorage.setItem('sortBy', s); } catch (er) {} render();
+};
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
@@ -48,6 +53,12 @@ function render() {
   $('detail').classList.add('hide');
   $('home').classList.remove('hide');
   var shown = items.filter(function (x) { return showHidden || !isHidden(x); });
+  if (sortBy === 'score') {
+    // Đã có điểm: cao → thấp; job đang chờ/chấm xếp sau; còn lại (lỗi, bị loại...) cuối cùng
+    var rank = function (x) { return x.status === 'Xong' && x.overall !== '' ? 0 : /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status) ? 1 : 2; };
+    shown = shown.slice().sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 0 ? Number(b.overall) - Number(a.overall) : 0); });
+  }
+  [].forEach.call($('sortBar').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-s') === sortBy); });
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
