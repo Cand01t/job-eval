@@ -100,6 +100,7 @@ function renderDetail(x) {
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
+    if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">⚠️ ' + esc(x.error) + '</div>';
     if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b>' + esc(x.quality) + '</b><span>Chất lượng' +
