@@ -159,7 +159,7 @@ function versionsCard(x, r) {
     var prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
     h += '<div class="ver' + (i === 0 ? ' cur' : '') + '"><div class="vh"><b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
          (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
-         (delta != null ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div>' +
+         (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div>' +
          '<small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
          '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div></div>';
