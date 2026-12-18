@@ -96,9 +96,9 @@ function renderDetail(x) {
   }
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
-    h += '<p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p></div>';
+    h += '<p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
   } else if (x.status === 'Lỗi') {
-    h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
+    h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
     if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">⚠️ ' + esc(x.error) + '</div>';
     if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
@@ -145,6 +145,13 @@ function renderDetail(x) {
   });
   if ($('revNote')) $('revNote').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.note = this.value; saveDrafts(); };
   if ($('revBtn')) $('revBtn').onclick = function () { sendRevision(x, this); };
+  if ($('fixJd')) $('fixJd').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.jd = this.value; saveDrafts(); };
+  if ($('fixJdBtn')) $('fixJdBtn').onclick = function () {
+    var t = $('fixJd').value.trim();
+    if (t.length < 200) { toast('JD quá ngắn, dán đầy đủ nội dung tin tuyển dụng'); return; }
+    this.disabled = true; this.textContent = 'Đang gửi...';
+    act(api('setJD', x.id, t), 'Đã nhận JD, Claude sẽ chấm ngay');
+  };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
 }
@@ -198,6 +205,11 @@ function pickStage(x, s, btn) {
 function openDetail(id) { openId = id; history.pushState({ job: id }, ''); render(); window.scrollTo(0, 0); }
 function goBack() { if (history.state && history.state.job) history.back(); else { openId = null; render(); } }
 window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || null; render(); window.scrollTo(0, 0); });
+
+function jdBox(x) {
+  return '<label for="fixJd">Dán nội dung JD</label><textarea id="fixJd" rows="6" placeholder="Copy toàn bộ phần mô tả công việc và yêu cầu từ tin tuyển dụng">' + esc((drafts[x.id] || {}).jd || '') + '</textarea>' +
+    '<button class="btn" id="fixJdBtn" type="button">Gửi JD & chấm</button>';
+}
 
 function act(p, msg) {
   return p.then(function () { toast(msg); refresh(true); }).catch(function (e) { toast(e.message); render(); });
