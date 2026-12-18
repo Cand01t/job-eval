@@ -1,9 +1,16 @@
 /* ==== Hireable: chế độ hàng đợi ====
-   App gửi link → backend đọc JD và ghi vào tab Queue → scheduled task Claude (mỗi giờ)
-   chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
+   App gửi link → backend đọc JD, ghi vào tab Queue và gọi scheduled task Claude qua API
+   → Claude chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var items = [], openId = null, pollTimer = null, loading = false;
+var items = [], openId = null, pollTimer = null, loading = false, showHidden = false;
+/* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
+var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
+var STAGE_CLS = { 'Chờ': 'wait', 'Đang chấm': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
+                  'Đã bị từ chối': 'bad', 'Đã nhận offer': 'win', 'Từ chối offer': 'mute', 'Lỗi': 'bad' };
+var HIDDEN = ['Không apply', 'Đã bị từ chối'];
+function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
+function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
 
@@ -27,33 +34,36 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
 function pill(x) {
-  var cls = { 'Chờ': 'wait', 'Đang chấm': 'run', 'Xong': 'ok', 'Lỗi': 'bad' }[x.status] || 'wait';
-  var label = x.status === 'Xong' ? (x.applied ? 'Đã apply' : 'Xong') : x.status;
-  return '<span class="pill ' + cls + '">' + esc(label) + '</span>';
+  var label = x.status === 'Đang chấm' ? 'Đang chấm' : disp(x);
+  return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
 }
 
 function render() {
   if (openId) { var it = items.filter(function (x) { return x.id === openId; })[0]; if (it) return renderDetail(it); openId = null; }
-  $('detail').classList.add('hide'); $('applyBar').style.display = 'none';
+  $('detail').classList.add('hide');
   $('home').classList.remove('hide');
-  $('list').innerHTML = items.length ? items.map(function (x) {
+  var shown = items.filter(function (x) { return showHidden || !isHidden(x); });
+  var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
+  $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + pill(x) + '</div></a>';
-  }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>';
+  }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
+    (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job Không apply / Bị từ chối' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối)') + '</button>' : '');
+  if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
   tick();
 }
 
 /* Màu điểm: >=8 xanh lá · 7–7.9 xanh ngọc · 5–6.9 cam · <5 đỏ */
 function tone(v) { v = Number(v); return v >= 8 ? 's-hi' : v >= 7 ? 's-ok' : v >= 5 ? 's-mid' : 's-lo'; }
 
-/* Trạng thái hàng đợi: Claude được gọi ngay khi có job mới; 21:47 mỗi tối có 1 lượt quét dự phòng */
+/* Trạng thái hàng đợi: Claude được gọi ngay khi có job mới */
 function tick() {
   var el = $('qNote'); if (!el) return;
   var wait = items.filter(function (x) { return x.status === 'Chờ'; }).length;
   var run = items.filter(function (x) { return x.status === 'Đang chấm'; }).length;
   var h = run ? '⚙️ Claude đang chấm <b>' + run + '</b> job' : wait ? '⏳ <b>' + wait + '</b> job đang chờ Claude nhận' : '✅ Hàng đợi trống';
-  h += '<br><small>Claude bắt đầu chấm ngay khi có job mới. Lượt quét dự phòng: 21:47 mỗi tối.</small>';
+  h += '<br><small>Claude bắt đầu chấm ngay khi có job mới.</small>';
   if (wait && !run) h += '<br><button id="kickBtn" class="btn ghost" type="button" style="margin-top:8px;padding:9px">Gọi Claude chấm ngay</button>';
   el.innerHTML = h;
   var kb = $('kickBtn');
@@ -69,6 +79,12 @@ function renderDetail(x) {
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
+  if (x.status === 'Xong') {
+    var cur = disp(x);
+    h += '</div><div class="card"><h3>Trạng thái</h3><div class="chips">' + STAGES.map(function (s) {
+      return '<button type="button" class="chip ' + (STAGE_CLS[s] || '') + (s === cur ? ' on' : '') + '" data-st="' + esc(s) + '"' + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</button>';
+    }).join('') + '</div><p class="note">Chọn "Không apply" hoặc "Đã bị từ chối" thì job được ẩn khỏi danh sách. Từ "Đã apply" trở đi app tự cập nhật tab tracker.</p></div><div class="card">';
+  }
 
   if (x.status === 'Chờ' || x.status === 'Đang chấm') {
     h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p></div>';
@@ -98,14 +114,30 @@ function renderDetail(x) {
   h += '<div class="card"><a href="' + esc(x.link) + '" target="_blank" rel="noopener" class="lnk">Mở job post</a>' +
        (x.status !== 'Đang chấm' ? ' · <a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a>' : '') + '</div>';
   d.innerHTML = h;
-  $('backBtn').onclick = function () { openId = null; render(); window.scrollTo(0, 0); };
+  $('backBtn').onclick = function () { goBack(); };
+  Array.prototype.forEach.call(d.querySelectorAll('.chip[data-st]'), function (b) {
+    b.onclick = function () { pickStage(x, b.getAttribute('data-st'), b); };
+  });
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
-  if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { openId = null; act(api('remove', x.id), 'Đã xoá'); } };
-  var bar = $('applyBar');
-  bar.style.display = x.status === 'Xong' && !x.applied ? 'block' : 'none';
-  $('applyMsg').textContent = x.notYet ? 'Đã đánh dấu chưa apply. Nộp rồi thì bấm Đã apply.' : 'Anh đã nộp đơn cho job này chưa?';
-  $('notYet').classList.toggle('hide', !!x.notYet);
+  if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
 }
+
+function pickStage(x, s, btn) {
+  if (s === disp(x)) return;
+  var prev = { stage: x.stage, display: x.display, applied: x.applied };
+  x.stage = s === 'Đã chấm' ? '' : s; x.display = s; render();          // đổi ngay trên màn hình, lỗi thì hoàn lại
+  api('setStage', x.id, s).then(function (r) {
+    x.applied = r.applied || x.applied;
+    try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+    if (HIDDEN.indexOf(s) >= 0 && !showHidden) { toast('Đã chuyển sang "' + s + '", job được ẩn khỏi danh sách'); goBack(); }
+    else toast('Đã chuyển sang "' + s + '"' + (r.tracker ? ' · đã cập nhật tracker' : ''));
+  }).catch(function (e) { x.stage = prev.stage; x.display = prev.display; x.applied = prev.applied; render(); toast('Chưa lưu được: ' + e.message); });
+}
+
+/* Nút Back của điện thoại: trang chi tiết là 1 bước trong lịch sử, Back quay về danh sách thay vì thoát app */
+function openDetail(id) { openId = id; history.pushState({ job: id }, ''); render(); window.scrollTo(0, 0); }
+function goBack() { if (history.state && history.state.job) history.back(); else { openId = null; render(); } }
+window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || null; render(); window.scrollTo(0, 0); });
 
 function act(p, msg) {
   return p.then(function () { toast(msg); refresh(true); }).catch(function (e) { toast(e.message); render(); });
@@ -113,18 +145,8 @@ function act(p, msg) {
 
 $('list').onclick = function (e) {
   var a = e.target.closest('a.item'); if (!a) return; e.preventDefault();
-  openId = a.dataset.id; render(); window.scrollTo(0, 0);
+  openDetail(a.dataset.id);
 };
-
-$('didApply').onclick = function () {
-  var b = this; b.disabled = true; b.textContent = 'Đang lưu...';
-  api('markApplied', openId).then(function (r) {
-    items.forEach(function (x) { if (x.id === openId) x.applied = r.applyDate; });
-    toast(r.updated ? 'Đã cập nhật dòng có sẵn trong tracker' : 'Đã ghi vào tracker'); render(); refresh(true);
-  }).catch(function (e) { toast('Chưa lưu được: ' + e.message); })
-    .then(function () { b.disabled = false; b.textContent = 'Đã apply'; });
-};
-$('notYet').onclick = function () { items.forEach(function (x) { if (x.id === openId) x.notYet = true; }); render(); };
 
 function submit(link, jd) {
   if (!link && !(jd && jd.length > 200)) { toast('Dán link job hoặc nội dung JD trước đã.'); return; }
@@ -147,5 +169,7 @@ $('refBtn').onclick = function () { refresh(false); };
   if (m) { history.replaceState(null, '', location.pathname); $('link').value = m[0]; submit(m[0], ''); }
 })();
 
+if (history.state && history.state.job) history.replaceState(null, '');
 render(); refresh(true);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();   // xin trình duyệt không tự xoá dữ liệu đăng nhập
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

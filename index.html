@@ -72,6 +72,16 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .lnk{color:var(--teal);font-size:14px}.lnk.bad{color:var(--bad)}
 .hd{display:flex;justify-content:space-between;align-items:center}.hd h3{margin:0}
 #syncPill{font-size:12px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;font:500 14px var(--sans)}
+.chip:disabled{opacity:.45}
+.chip.on{border-color:transparent;color:#fff;font-weight:700}
+.chip.on.ok{background:#2d8b8b}.chip.on.app{background:var(--acc);color:var(--accInk)}.chip.on.int{background:#7c3aed}.chip.on.win{background:#15803d}
+.chip.on.bad{background:#b91c1c}.chip.on.mute{background:#6b7280}
+.pill.ok{background:#dff1ef;color:#1f6f6f}@media (prefers-color-scheme:dark){.pill.ok{background:#14302e;color:#7fd3cf}}
+.pill.app{background:#ffe3d6;color:#9a3412}.pill.int{background:#ede9fe;color:#6d28d9}.pill.win{background:#dcfce7;color:#15803d}.pill.mute{background:var(--line);color:var(--mute)}
+@media (prefers-color-scheme:dark){.pill.app{background:#3a2014;color:#ffa47f}.pill.int{background:#2a1f45;color:#c4b5fd}.pill.win{background:#14301f;color:#86efac}}
+.linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -98,10 +108,7 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
   </div>
   <div id="detail" class="hide"></div>
 </main>
-<div class="apply" id="applyBar"><div class="inner">
-  <p id="applyMsg">Anh đã nộp đơn cho job này chưa?</p>
-  <div class="row"><button class="btn ghost" id="notYet" type="button">Chưa apply</button><button class="btn" id="didApply" type="button">Đã apply</button></div>
-</div></div>
+
 <div id="toast"></div>
 <script>
 /* ==== Đăng nhập Google (giống app Chi tiêu) ==== */
@@ -140,7 +147,16 @@ function gisLoaded() { AUTH.init(); }
 /* Gọi backend: phiên dài hạn 180 ngày, hết hạn thì đăng nhập lại 1 lần */
 function api(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
-  function sess() { try { return localStorage.getItem('appSess'); } catch (e) { return null; } }
+  function sess() {
+    var v = null; try { v = localStorage.getItem('appSess'); } catch (e) {}
+    if (!v) { var m = document.cookie.match(/(?:^|; )appSess=([^;]+)/); if (m) { v = m[1]; try { localStorage.setItem('appSess', v); } catch (e) {} } }
+    return v;
+  }
+  function keep(v) {
+    try { localStorage.setItem('appSess', v); } catch (e) {}
+    document.cookie = 'appSess=' + v + '; max-age=31536000; path=/; secure; samesite=strict';
+  }
+  function drop() { try { localStorage.removeItem('appSess'); } catch (e) {} document.cookie = 'appSess=; max-age=0; path=/'; }
   function go(retried) {
     var s0 = retried ? null : sess();
     return (s0 ? Promise.resolve({ fn: fn, args: args, session: s0 })
@@ -148,8 +164,8 @@ function api(fn) {
       .then(function (body) { return fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }); })
       .then(function (r) { return r.json(); }, function (e) { throw new Error('Không kết nối được (kiểm tra mạng): ' + e.message); })
       .then(function (j) {
-        if (j.session) { try { localStorage.setItem('appSess', j.session); } catch (e) {} }
-        if (j.code === 'auth' && !retried) { try { localStorage.removeItem('appSess'); } catch (e) {} if (!s0) AUTH.clear(); return go(true); }
+        if (j.session) keep(j.session); else if (s0) keep(s0);
+        if (j.code === 'auth' && !retried) { drop(); if (!s0) AUTH.clear(); return go(true); }
         if (j.error) throw new Error(j.error);
         return j.result;
       });
