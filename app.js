@@ -6,7 +6,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function 
 var items = [], openId = null, pollTimer = null, loading = false, showHidden = false;
 /* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
 var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
-var STAGE_CLS = { 'Chờ': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
+var STAGE_CLS = { 'Chờ': 'wait', 'Chờ đọc JD': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
                   'Đã bị từ chối': 'bad', 'Đã nhận offer': 'win', 'Từ chối offer': 'mute', 'Lỗi': 'bad' };
 var HIDDEN = ['Không apply', 'Đã bị từ chối'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
@@ -14,7 +14,7 @@ function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
 
-function pending() { return items.some(function (x) { return /^(Chờ|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
+function pending() { return items.some(function (x) { return /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
 /* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
 var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
 function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
@@ -39,7 +39,7 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
 function pill(x) {
-  var label = x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? 'Đang sửa' : disp(x);
+  var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? 'Đang sửa' : disp(x);
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
 }
 
@@ -65,7 +65,7 @@ function tone(v) { v = Number(v); return v >= 8 ? 's-hi' : v >= 7 ? 's-ok' : v >
 /* Trạng thái hàng đợi: Claude được gọi ngay khi có job mới */
 function tick() {
   var el = $('qNote'); if (!el) return;
-  var wait = items.filter(function (x) { return x.status === 'Chờ'; }).length;
+  var wait = items.filter(function (x) { return x.status === 'Chờ' || x.status === 'Chờ JD'; }).length;
   var run = items.filter(function (x) { return x.status === 'Đang chấm'; }).length;
   var fix = items.filter(function (x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status); }).length;
   wait += items.filter(function (x) { return x.status === 'Chờ sửa'; }).length;
@@ -95,8 +95,8 @@ function renderDetail(x) {
     }).join('') + '</div><p class="note">Chọn "Không apply" hoặc "Đã bị từ chối" thì job được ẩn khỏi danh sách. Từ "Đã apply" trở đi app tự cập nhật tab tracker.</p></div><div class="card">';
   }
 
-  if (x.status === 'Chờ' || x.status === 'Đang chấm') {
-    h += '<p class="note">' + (x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p></div>';
+  if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
+    h += '<p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p></div>';
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p><button class="btn" id="retryBtn" type="button">Xếp hàng lại</button></div>';
   } else {
@@ -230,7 +230,7 @@ function parseJobs(text) {
 }
 
 function submitMany(jobs) {
-  var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc ' + jobs.length + ' JD... (khoảng ' + Math.ceil(jobs.length * 3 / 10) * 10 + ' giây)';
+  var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang xếp hàng ' + jobs.length + ' job...';
   api('enqueueMany', jobs.map(function (j) { return { url: j.url, title: j.title, company: j.company }; })).then(function (r) {
     var res = r.results || [], bad = res.filter(function (x) { return !x.ok; });
     var dup = res.filter(function (x) { return x.ok && (x.duplicate || x.already); });
