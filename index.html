@@ -13,6 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
+var APP_VERSION = '1.11 (18/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -82,6 +83,7 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .pill.app{background:#ffe3d6;color:#9a3412}.pill.int{background:#ede9fe;color:#6d28d9}.pill.win{background:#dcfce7;color:#15803d}.pill.mute{background:var(--line);color:var(--mute)}
 @media (prefers-color-scheme:dark){.pill.app{background:#3a2014;color:#ffa47f}.pill.int{background:#2a1f45;color:#c4b5fd}.pill.win{background:#14301f;color:#86efac}}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
+.foot{text-align:center;font-size:12px;color:var(--mute);margin:24px 0 8px;line-height:1.9}.foot a{color:var(--teal);font-weight:600}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -107,6 +109,10 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
     </section>
   </div>
   <div id="detail" class="hide"></div>
+  <footer class="foot">
+    <a href="https://docs.google.com/spreadsheets/d/1bV6z80AaicgazsLikgWAsYco_uvsixLsLnOr66i-1TU/edit" target="_blank" rel="noopener">Mở Google Sheet (tracker &amp; hàng đợi)</a>
+    <div>Đặng Đăng Trường · <span id="ver"></span></div>
+  </footer>
 </main>
 
 <div id="toast"></div>

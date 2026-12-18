@@ -169,6 +169,7 @@ $('refBtn').onclick = function () { refresh(false); };
   if (m) { history.replaceState(null, '', location.pathname); $('link').value = m[0]; submit(m[0], ''); }
 })();
 
+$('ver').textContent = 'v' + APP_VERSION;
 if (history.state && history.state.job) history.replaceState(null, '');
 render(); refresh(true);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();   // xin trình duyệt không tự xoá dữ liệu đăng nhập
