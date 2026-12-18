@@ -121,6 +121,10 @@ function renderDetail(x) {
          '<p class="note">Gom hết câu trả lời và yêu cầu rồi gửi một lần: mỗi lần gửi tốn một lượt chạy Claude. Thông tin anh trả lời cho câu hỏi gap sẽ được lưu vào tab "Bank mới" để dùng cho các job sau.</p>';
     h += '</div><div class="card"><h3>Gợi ý chỉnh tiếp</h3><ul class="sug">' + (r.suggestions || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
     if ((r.changes || []).length) h += '<details><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+    if ((r.bank || []).length) h += '<details open><summary>Đã ghi vào kho kinh nghiệm (' + r.bank.length + ')</summary><ul class="sug">' + r.bank.map(function (b) {
+      var upd = /bổ sung/i.test(b.kind || '');
+      return '<li><b>' + (upd ? 'Bổ sung' : 'Mới') + '</b>' + (upd && b.target ? ' cho “' + esc(b.target) + '”' : '') + ': ' + esc(b.text || '') + '</li>';
+    }).join('') + '</ul></details>';
     if ((r.keywords || []).length) h += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
     h += '</div>';
   }
