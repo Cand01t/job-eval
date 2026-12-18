@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.13 (18/12/2026)';
+var APP_VERSION = '1.14 (18/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -100,13 +100,16 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
 <main>
   <div id="home">
     <section class="card">
-      <label for="link">Link job (LinkedIn hoặc trang tuyển dụng)</label>
-      <textarea id="link" rows="2" placeholder="https://www.linkedin.com/jobs/view/..."></textarea>
+      <label for="link">Link job (LinkedIn hoặc trang tuyển dụng), dán được nhiều job, mỗi dòng một job</label>
+      <textarea id="link" rows="3" placeholder="https://www.linkedin.com/jobs/view/...
+1. Tên job, Công ty: https://...
+2. Tên job, Công ty: https://..."></textarea>
+      <p id="batchNote" class="note"></p>
       <details id="jdBox"><summary>Dán JD thủ công (khi link bị chặn)</summary>
         <textarea id="jd" rows="7" placeholder="Dán toàn bộ mô tả công việc..." style="margin-top:8px"></textarea>
       </details>
       <button id="goBtn" class="btn" type="button">Xếp hàng chấm CV</button>
-      <p class="note">Gửi xong là Claude (gói Pro) bắt đầu chấm, kết quả tự hiện ở danh sách.</p>
+      <p class="note">Gửi xong là Claude (gói Pro) bắt đầu chấm. Mỗi lượt Claude chấm tối đa 4 job; còn job chờ thì app tự gọi lượt tiếp khi anh mở app.</p>
     </section>
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>

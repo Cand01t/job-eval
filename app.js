@@ -203,18 +203,60 @@ $('list').onclick = function (e) {
   openDetail(a.dataset.id);
 };
 
-function submit(link, jd) {
+function submit(link, jd, hint) {
   if (!link && !(jd && jd.length > 200)) { toast('Dán link job hoặc nội dung JD trước đã.'); return; }
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc JD...';
-  api('enqueue', link, jd || '').then(function (it) {
+  api('enqueue', link, jd || '', hint ? { title: hint.title, company: hint.company } : null).then(function (it) {
     $('link').value = ''; $('jd').value = ''; $('jdBox').open = false;
-    toast(it.duplicate ? 'Job này đã có trong hàng đợi' : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
+    toast(it.duplicate ? 'Job này đã có trong hàng đợi' : it.already ? 'Job này đã chấm rồi (mở job để chấm lại)' : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
     items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render(); refresh(true);
   }).catch(function (e) {
     toast(e.message); if (/JD/.test(e.message)) $('jdBox').open = true;
   }).then(function () { b.disabled = false; b.textContent = 'Xếp hàng chấm CV'; });
 }
-$('goBtn').onclick = function () { submit($('link').value.trim(), $('jd').value.trim()); };
+/* Tách nội dung ô link thành từng job: "1. Tên job, Công ty: https://..." (mỗi dòng một job) */
+function parseJobs(text) {
+  var out = [], seen = {};
+  String(text || '').split(/\n+/).forEach(function (line) {
+    var m = line.match(/https?:\/\/\S+/); if (!m) return;
+    var url = m[0].replace(/[).,;]+$/, ''), key = url.replace(/[?#].*$/, '').replace(/\/+$/, '');
+    if (seen[key]) return; seen[key] = 1;
+    var label = line.slice(0, m.index).replace(/^\s*\d+\s*[.)-]\s*/, '').replace(/[\s:–—-]+$/, '').trim();
+    var cut = label.lastIndexOf(','), title = label, company = '';
+    if (cut > 0) { title = label.slice(0, cut).trim(); company = label.slice(cut + 1).trim(); }
+    out.push({ url: url, title: title, company: company, line: line.trim() });
+  });
+  return out;
+}
+
+function submitMany(jobs) {
+  var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc ' + jobs.length + ' JD... (khoảng ' + Math.ceil(jobs.length * 3 / 10) * 10 + ' giây)';
+  api('enqueueMany', jobs.map(function (j) { return { url: j.url, title: j.title, company: j.company }; })).then(function (r) {
+    var res = r.results || [], bad = res.filter(function (x) { return !x.ok; });
+    var dup = res.filter(function (x) { return x.ok && (x.duplicate || x.already); });
+    var msg = 'Đã xếp hàng ' + r.added + ' job' + (dup.length ? ', ' + dup.length + ' job đã có sẵn' : '') + (bad.length ? ', ' + bad.length + ' job lỗi (giữ lại trong ô)' : '');
+    if (r.fire && !r.fire.ok) msg += '. ' + r.fire.error;
+    toast(msg);
+    // Giữ lại các dòng lỗi để anh xử lý tiếp (dán JD thủ công từng job)
+    $('link').value = bad.map(function (x) {
+      var j = jobs.filter(function (y) { return y.url === x.url; })[0];
+      return (j ? j.line : x.url) + '\n   → ' + x.error;
+    }).join('\n');
+    $('batchNote').textContent = bad.length ? 'Job lỗi: gửi lại từng link một kèm JD dán tay ở ô bên dưới.' : '';
+    refresh(true);
+  }).catch(function (e) { toast(e.message); })
+    .then(function () { b.disabled = false; b.textContent = 'Xếp hàng chấm CV'; });
+}
+
+$('goBtn').onclick = function () {
+  var raw = $('link').value.trim(), jd = $('jd').value.trim(), jobs = parseJobs(raw);
+  if (jobs.length > 1) {
+    if (jobs.length > 15) { toast('Tối đa 15 job mỗi lần. Anh tách làm nhiều đợt nhé.'); return; }
+    if (jd) { toast('JD dán tay chỉ dùng được khi gửi 1 link.'); return; }
+    return submitMany(jobs);
+  }
+  submit(jobs.length ? jobs[0].url : raw, jd, jobs[0]);
+};
 $('refBtn').onclick = function () { refresh(false); };
 
 /* Share link từ app LinkedIn vào Hireable → xếp hàng luôn */
