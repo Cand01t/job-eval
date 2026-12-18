@@ -6,9 +6,9 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function 
 var items = [], openId = null, pollTimer = null, loading = false, showHidden = false;
 /* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
 var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
-var STAGE_CLS = { 'Chờ': 'wait', 'Chờ đọc JD': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
+var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
                   'Đã bị từ chối': 'bad', 'Đã nhận offer': 'win', 'Từ chối offer': 'mute', 'Lỗi': 'bad' };
-var HIDDEN = ['Không apply', 'Đã bị từ chối'];
+var HIDDEN = ['Không apply', 'Đã bị từ chối', 'Bị loại'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
@@ -54,7 +54,7 @@ function render() {
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">⚠ Không nên</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
-    (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job Không apply / Bị từ chối' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối)') + '</button>' : '');
+    (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job đã ẩn' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối / Bị loại)') + '</button>' : '');
   if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
   tick();
 }
@@ -97,6 +97,8 @@ function renderDetail(x) {
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
     h += '<p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
+  } else if (x.status === 'Loại') {
+    h += '<p class="err">Bị loại tự động, chưa đọc JD và không chấm: ' + esc(x.error || '') + '</p><button class="btn" id="retryBtn" type="button">Vẫn chấm job này</button></div>';
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
@@ -229,7 +231,7 @@ function submit(link, jd, hint) {
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc JD...';
   api('enqueue', link, jd || '', hint ? { title: hint.title, company: hint.company } : null).then(function (it) {
     $('link').value = ''; $('jd').value = ''; $('jdBox').open = false;
-    toast(it.duplicate ? 'Bị từ chối: job này đang chờ chấm' : it.already ? (it.status === 'Lỗi' ? 'Bị từ chối: job này đã có (lỗi lần trước), mở job và bấm Thử lại' : 'Bị từ chối: job này đã chấm rồi') : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
+    toast(it.status === 'Loại' && !it.duplicate && !it.already ? 'Đã loại, không chấm: ' + it.error : it.duplicate ? 'Bị từ chối: job này đang chờ chấm' : it.already ? (it.status === 'Lỗi' ? 'Bị từ chối: job này đã có (lỗi lần trước), mở job và bấm Thử lại' : 'Bị từ chối: job này đã chấm rồi') : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
     items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render(); refresh(true);
   }).catch(function (e) {
     toast(e.message); if (/JD/.test(e.message)) $('jdBox').open = true;
@@ -254,8 +256,8 @@ function submitMany(jobs) {
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang xếp hàng ' + jobs.length + ' job...';
   api('enqueueMany', jobs.map(function (j) { return { url: j.url, title: j.title, company: j.company }; })).then(function (r) {
     var res = r.results || [], bad = res.filter(function (x) { return !x.ok; });
-    var dup = res.filter(function (x) { return x.ok && (x.duplicate || x.already); });
-    var msg = 'Đã xếp hàng ' + r.added + ' job' + (dup.length ? ', từ chối ' + dup.length + ' job đã có' : '') + (bad.length ? ', ' + bad.length + ' job lỗi (giữ lại trong ô)' : '');
+    var dup = res.filter(function (x) { return x.ok && (x.duplicate || x.already); }), rej = res.filter(function (x) { return x.rejected; });
+    var msg = 'Đã xếp hàng ' + r.added + ' job' + (rej.length ? ', loại ' + rej.length + ' job (cấp thấp / ngoài TP.HCM)' : '') + (dup.length ? ', từ chối ' + dup.length + ' job đã có' : '') + (bad.length ? ', ' + bad.length + ' job lỗi (giữ lại trong ô)' : '');
     if (r.fire && !r.fire.ok) msg += '. ' + r.fire.error;
     toast(msg);
     // Giữ lại các dòng lỗi để anh xử lý tiếp (dán JD thủ công từng job)
