@@ -61,9 +61,9 @@ function render() {
   [].forEach.call($('sortBar').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-s') === sortBy); });
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
-    var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + tone(x.overall) + '">' + esc(x.overall) + '</b>' : '';
+    var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">⚠ Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">📍 Gần HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">⚠ Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">📍 Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job đã ẩn' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối / Bị loại)') + '</button>' : '');
   if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
@@ -118,7 +118,7 @@ function renderDetail(x) {
     var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc', location: 'Không làm việc tại TP.HCM', contract: 'Hợp đồng không chính thức', sales_role: 'Thực chất là việc sales' };
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>⚠ Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
-    if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>📍 Làm việc ở tỉnh gần TP.HCM</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
+    if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>📍 Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? '✓ Đạt' : esc(x.quality)) : esc(x.quality);
