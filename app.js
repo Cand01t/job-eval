@@ -30,7 +30,10 @@ $('rescoreBtn').onclick = function () {
 var tab = (function () { try { return localStorage.getItem('tab') || 'queue'; } catch (e) { return 'queue'; } })();
 var gapState = { loaded: false, loading: false, status: '', updated: '', groups: [] }, gapTimer = null;
 $('tabs').onclick = function (e) {
-  var t = e.target.getAttribute && e.target.getAttribute('data-tab'); if (!t || t === tab) return;
+  var btn = e.target.closest && e.target.closest('button[data-tab]'); if (!btn) return;
+  var t = btn.getAttribute('data-tab');
+  if (openId) { openId = null; try { history.replaceState(null, ''); } catch (er) {} }   // đang xem chi tiết job: về danh sách của tab
+  else if (t === tab) { window.scrollTo(0, 0); return; }
   tab = t; try { localStorage.setItem('tab', t); } catch (er) {}
   if (t === 'gaps') loadGaps(); render(); window.scrollTo(0, 0);
 };
@@ -121,7 +124,7 @@ function pill(x) {
 
 function render() {
   if (openId) { var it = items.filter(function (x) { return x.id === openId; })[0]; if (it) return renderDetail(it); openId = null; }
-  $('detail').classList.add('hide'); $('tabs').classList.remove('hide');
+  $('detail').classList.add('hide');
   [].forEach.call($('tabs').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
   if (tab === 'gaps' && !gapState.loaded && !gapState.loading) loadGaps();
   if (tab === 'gaps') { $('home').classList.add('hide'); $('rescoreBox').classList.add('hide'); $('gaps').classList.remove('hide'); return renderGaps(); }
@@ -172,7 +175,7 @@ function tick() {
 }
 
 function renderDetail(x) {
-  $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('tabs').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
+  $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';

@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.33 (19/12/2026)';
+var APP_VERSION = '1.34 (19/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -82,7 +82,7 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .pill.ok{background:#dff1ef;color:#1f6f6f}@media (prefers-color-scheme:dark){.pill.ok{background:#14302e;color:#7fd3cf}}
 .pill.app{background:#ffe3d6;color:#9a3412}.pill.int{background:#ede9fe;color:#6d28d9}.pill.win{background:#dcfce7;color:#15803d}.pill.mute{background:var(--line);color:var(--mute)}
 @media (prefers-color-scheme:dark){.pill.app{background:#3a2014;color:#ffa47f}.pill.int{background:#2a1f45;color:#c4b5fd}.pill.win{background:#14301f;color:#86efac}}
-.sortbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--mute)}.sortbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mute);font:500 13px var(--sans)}.tabs{display:flex;gap:8px;margin:0 0 14px}.tabs button{flex:1;padding:9px 8px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mute);font:600 14px var(--sans)}.tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.sortbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--mute)}.sortbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mute);font:500 13px var(--sans)}.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:6px;padding:5px 12px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}.tabbar button{flex:1;max-width:150px;border:none;background:transparent;color:var(--mute);font:600 11px var(--sans);padding:1px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;transition:color .15s}.tabbar button i{display:flex;align-items:center;justify-content:center;width:50px;height:24px;border-radius:12px;transition:background .15s}.tabbar button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.tabbar button svg .f{fill:currentColor;stroke:none}.tabbar button.on{color:var(--ink)}.tabbar button.on i{background:color-mix(in srgb,var(--acc) 28%,transparent)}
 .gcard .gh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.gcard .gh h3{margin:0;font-size:16px;text-transform:none;letter-spacing:0;color:var(--ink)}.gcount{flex:none;background:var(--acc);color:var(--accInk);border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px}.gjobs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.gjobs button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:3px 10px;font:500 12px var(--sans)}.gex{margin:6px 0 8px;padding-left:18px;color:var(--mute);font-size:13px}.gq{font-weight:600;margin:8px 0 6px}.gbtns{display:flex;gap:8px;margin-top:8px}.gbtns .btn{flex:1;margin:0}.btn.sec{background:none;border:1px solid var(--acc);color:var(--teal)}
 .rescorebox{text-align:center;margin:18px 0 4px}.sortbar button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
@@ -93,7 +93,7 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
 .ver .vh{display:flex;align-items:center;gap:8px}.ver small{color:var(--mute);display:block;margin:2px 0 8px}
 .ver .sc{font-size:13px;padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}
 .delta{font-size:12px;font-weight:700;color:var(--mute)}.delta.up{color:#15803d}.delta.down{color:#b91c1c}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
+#toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
@@ -101,7 +101,6 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
 <div id="gGate"><h2>Hireme</h2><p>Đăng nhập bằng Gmail để dùng app</p><div id="gBtn"></div></div>
 <header><h1>Hireme</h1><button id="refBtn" type="button">Làm mới</button></header>
 <main>
-  <nav class="tabs" id="tabs"><button type="button" data-tab="queue">Hàng đợi</button><button type="button" data-tab="gaps">Thống kê gap</button></nav>
   <div id="home">
     <section class="card">
       <label for="link">Link job (LinkedIn hoặc trang tuyển dụng), dán được nhiều job, mỗi dòng một job</label>
@@ -131,6 +130,7 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
   </footer>
 </main>
 
+<nav class="tabbar" id="tabs"><button type="button" data-tab="queue"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3.5 12.5h17"/><circle cx="12" cy="12.5" r="1.4" class="f"/></svg></i>Hàng đợi</button><button type="button" data-tab="gaps"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg></i>Thống kê gap</button></nav>
 <div id="toast"></div>
 <script>
 /* ==== Đăng nhập Google (giống app Chi tiêu) ==== */
