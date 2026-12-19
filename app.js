@@ -28,19 +28,28 @@ $('rescoreBtn').onclick = function () {
 };
 /* ================= Tab "Thống kê gap" ================= */
 var tab = (function () { try { return localStorage.getItem('tab') || 'queue'; } catch (e) { return 'queue'; } })();
-var gapState = { loaded: false, loading: false, status: '', updated: '', groups: [] }, gapTimer = null;
+/* Bộ nhớ đệm: mở tab là hiện ngay bản đã lưu; chỉ tải lại khi dữ liệu có thể đã đổi */
+function readCache(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function saveCache(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+// Dấu vân tay hàng đợi: đổi khi có job mới, job chấm xong / chấm lại / sửa xong
+function qSig() { return items.map(function (x) { return x.id + '|' + x.status + '|' + x.overall + '|' + (x.versions || []).length; }).join(';'); }
+var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [] }; })(), gapTimer = null;
+function ensureTab(t) {
+  if (t === 'gaps' && (!gapState.loaded || gapPending())) loadGaps();
+  if (t === 'bank' && (!bankState.loaded || bankState.sig !== qSig())) loadBank();
+}
 $('tabs').onclick = function (e) {
   var btn = e.target.closest && e.target.closest('button[data-tab]'); if (!btn) return;
   var t = btn.getAttribute('data-tab');
   if (openId) { openId = null; try { history.replaceState(null, ''); } catch (er) {} }   // đang xem chi tiết job: về danh sách của tab
   else if (t === tab) { window.scrollTo(0, 0); return; }
   tab = t; try { localStorage.setItem('tab', t); } catch (er) {}
-  if (t === 'gaps') loadGaps(); if (t === 'bank') loadBank(); render(); window.scrollTo(0, 0);
+  ensureTab(t); render(); window.scrollTo(0, 0);
 };
 function gapPending() { return /^(Chờ|Đang làm)$/.test(gapState.status); }
 function loadGaps() {
   if (gapState.loading) return; gapState.loading = true;
-  api('getGapStats').then(function (g) { gapState = { loaded: true, loading: false, status: g.status, updated: g.updated, groups: g.groups || [] }; if (tab === 'gaps' && !openId) render(); })
+  api('getGapStats').then(function (g) { gapState = { loaded: true, loading: false, status: g.status, updated: g.updated, groups: g.groups || [] }; saveCache('gapCache', { status: g.status, updated: g.updated, groups: g.groups || [] }); if (tab === 'gaps' && !openId) render(); })
     .catch(function (e) { gapState.loading = false; toast(e.message); });
   clearTimeout(gapTimer);
   gapTimer = setTimeout(function () { if (tab === 'gaps' && gapPending()) loadGaps(); }, 20000);
@@ -90,10 +99,10 @@ function renderGaps() {
 }
 
 /* ================= Tab "Kho kinh nghiệm" ================= */
-var bankState = { loaded: false, loading: false, sections: [], added: 0 }, bankOpen = {};
+var bankState = (function () { var c = readCache('bankCache'); return c ? { loaded: true, loading: false, sections: c.sections || [], added: c.added || 0, sig: c.sig } : { loaded: false, loading: false, sections: [], added: 0 }; })(), bankOpen = {};
 function loadBank() {
-  if (bankState.loading) return; bankState.loading = true;
-  api('getBank').then(function (b) { bankState = { loaded: true, loading: false, sections: b.sections || [], added: b.added || 0 }; if (tab === 'bank' && !openId) render(); })
+  if (bankState.loading) return; bankState.loading = true; var sig = qSig();
+  api('getBank').then(function (b) { bankState = { loaded: true, loading: false, sections: b.sections || [], added: b.added || 0, sig: sig }; saveCache('bankCache', { sections: bankState.sections, added: bankState.added, sig: sig }); if (tab === 'bank' && !openId) render(); })
     .catch(function (e) { bankState.loading = false; toast(e.message); });
 }
 function renderBank() {
@@ -128,6 +137,7 @@ function refresh(quiet) {
   if (!quiet) $('syncPill').classList.remove('hide');
   api('list').then(function (r) {
     items = r || []; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+    if (tab === 'bank' && bankState.loaded && bankState.sig !== qSig()) loadBank();
     var f = document.activeElement;
     if (openId && f && f.tagName === 'TEXTAREA' && $('detail').contains(f)) return;   // đang gõ thì không vẽ lại
     render();
@@ -403,7 +413,7 @@ $('goBtn').onclick = function () {
   }
   submit(jobs.length ? jobs[0].url : raw, jd, jobs[0]);
 };
-$('refBtn').onclick = function () { refresh(false); };
+$('refBtn').onclick = function () { refresh(false); if (tab === 'gaps') loadGaps(); if (tab === 'bank') loadBank(); };   // bấm Làm mới: tải lại cả tab đang mở
 
 /* Share link từ app LinkedIn vào Hireme → xếp hàng luôn */
 (function () {
@@ -414,6 +424,6 @@ $('refBtn').onclick = function () { refresh(false); };
 
 $('ver').textContent = 'v' + APP_VERSION;
 if (history.state && history.state.job) history.replaceState(null, '');
-render(); refresh(true);
+render(); refresh(true); if (tab === 'gaps') ensureTab('gaps');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();   // xin trình duyệt không tự xoá dữ liệu đăng nhập
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
