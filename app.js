@@ -20,8 +20,8 @@ $('rescoreBtn').onclick = function () {
   api('rescoreAll', true).then(function (p) {
     var n = p.revise + p.fresh;
     if (!n) { toast('Không có job nào cần chấm lại'); return; }
-    var ok = confirm('Chấm lại ' + n + ' job theo skill mới nhất (dựng lại CV từ đầu, ra phiên bản mới, giữ trạng thái apply).\n' +
-      (p.skipped ? 'Bỏ qua ' + p.skipped + ' job chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
+    var ok = confirm('Chấm lại ' + n + ' job đang hiện theo skill mới nhất (dựng lại CV từ đầu, ra phiên bản mới, giữ trạng thái apply).\n' +
+      (p.skipped ? 'Bỏ qua ' + p.skipped + ' job đã ẩn, chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
     if (!ok) return;
     return api('rescoreAll').then(function (r) { toast('Đã xếp ' + (r.revise + r.fresh) + ' job chấm lại' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); refresh(true); });
   }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
