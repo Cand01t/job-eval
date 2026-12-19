@@ -15,6 +15,17 @@ $('sortBar').onclick = function (e) {
   var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
   sortBy = s; try { localStorage.setItem('sortBy', s); } catch (er) {} render();
 };
+$('rescoreBtn').onclick = function () {
+  var b = this; b.disabled = true;
+  api('rescoreAll', true).then(function (p) {
+    var n = p.revise + p.fresh;
+    if (!n) { toast('Không có job nào cần chấm lại'); return; }
+    var ok = confirm('Chấm lại ' + n + ' job theo skill mới nhất (dựng lại CV từ đầu, ra phiên bản mới, giữ trạng thái apply).\n' +
+      (p.skipped ? 'Bỏ qua ' + p.skipped + ' job chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
+    if (!ok) return;
+    return api('rescoreAll').then(function (r) { toast('Đã xếp ' + (r.revise + r.fresh) + ' job chấm lại' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); refresh(true); });
+  }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
+};
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
@@ -44,7 +55,7 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
 function pill(x) {
-  var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? 'Đang sửa' : disp(x);
+  var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? (x.revision && x.revision.rescore ? 'Đang chấm lại' : 'Đang sửa') : disp(x);
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
 }
 
