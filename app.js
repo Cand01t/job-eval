@@ -71,7 +71,10 @@ function render() {
 }
 
 /* Màu điểm: >=8 xanh lá · 7–7.9 xanh ngọc · 5–6.9 cam · <5 đỏ */
-function tone(v) { v = Number(v); return v >= 8 ? 's-hi' : v >= 7 ? 's-ok' : v >= 5 ? 's-mid' : 's-lo'; }
+/* Một thang duy nhất cho cả màu và nhãn: ≥9 Excellent · 7–8.9 Good · 5–6.9 Fair · 3–4.9 Weak · <3 Poor */
+var BANDS = [[9, 'Excellent', 's-hi'], [7, 'Good', 's-ok'], [5, 'Fair', 's-mid'], [3, 'Weak', 's-lo'], [-1, 'Poor', 's-poor']];
+function bandOf(v) { v = Number(v); for (var i = 0; i < BANDS.length; i++) if (v >= BANDS[i][0]) return BANDS[i]; return BANDS[BANDS.length - 1]; }
+function tone(v) { return bandOf(v)[2]; }
 
 /* Trạng thái hàng đợi: Claude được gọi ngay khi có job mới */
 function tick() {
@@ -119,7 +122,7 @@ function renderDetail(x) {
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>⚠ Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>📍 Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
-    h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(r.band || '') + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
+    h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? '✓ Đạt' : esc(x.quality)) : esc(x.quality);
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
