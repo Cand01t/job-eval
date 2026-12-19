@@ -1,4 +1,4 @@
-/* ==== Hireable: chế độ hàng đợi ====
+/* ==== Hireme: chế độ hàng đợi ====
    App gửi link → backend đọc JD, ghi vào tab Queue và gọi scheduled task Claude qua API
    → Claude chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
 var $ = function (id) { return document.getElementById(id); };
@@ -296,7 +296,7 @@ $('goBtn').onclick = function () {
 };
 $('refBtn').onclick = function () { refresh(false); };
 
-/* Share link từ app LinkedIn vào Hireable → xếp hàng luôn */
+/* Share link từ app LinkedIn vào Hireme → xếp hàng luôn */
 (function () {
   var q = new URLSearchParams(location.search), raw = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' ');
   var m = raw.match(/https?:\/\/\S+/);
