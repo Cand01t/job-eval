@@ -35,7 +35,7 @@ $('tabs').onclick = function (e) {
   if (openId) { openId = null; try { history.replaceState(null, ''); } catch (er) {} }   // đang xem chi tiết job: về danh sách của tab
   else if (t === tab) { window.scrollTo(0, 0); return; }
   tab = t; try { localStorage.setItem('tab', t); } catch (er) {}
-  if (t === 'gaps') loadGaps(); render(); window.scrollTo(0, 0);
+  if (t === 'gaps') loadGaps(); if (t === 'bank') loadBank(); render(); window.scrollTo(0, 0);
 };
 function gapPending() { return /^(Chờ|Đang làm)$/.test(gapState.status); }
 function loadGaps() {
@@ -89,6 +89,31 @@ function renderGaps() {
   });
 }
 
+/* ================= Tab "Kho kinh nghiệm" ================= */
+var bankState = { loaded: false, loading: false, sections: [], added: 0 }, bankOpen = {};
+function loadBank() {
+  if (bankState.loading) return; bankState.loading = true;
+  api('getBank').then(function (b) { bankState = { loaded: true, loading: false, sections: b.sections || [], added: b.added || 0 }; if (tab === 'bank' && !openId) render(); })
+    .catch(function (e) { bankState.loading = false; toast(e.message); });
+}
+function renderBank() {
+  var b = bankState;
+  var h = '<section class="card"><div class="hd"><h3>Kho kinh nghiệm</h3></div><p class="note">Toàn bộ kinh nghiệm Claude dùng khi viết CV: CV gốc, kho bổ sung trong skill' +
+    (b.added ? ' và ' + b.added + ' mục anh khai thêm (tab Bank mới, đánh dấu "Mới khai")' : ' và các mục anh khai thêm ở tab Bank mới') + '.</p></section>';
+  if (!b.loaded) h += '<p class="note">Đang tải…</p>';
+  b.sections.forEach(function (sc, i) {
+    var nNew = sc.items.filter(function (it) { return it.src === 'Bank mới'; }).length;
+    h += '<details class="card bsec" data-i="' + i + '"' + (bankOpen[sc.name] ? ' open' : '') + '><summary><span>' + esc(sc.name) + (nNew ? ' <span class="bnew">+' + nNew + ' mới</span>' : '') + '</span><span class="gcount">' + sc.items.length + '</span></summary><ul class="bitems">' +
+      sc.items.map(function (it) {
+        var isNew = it.src === 'Bank mới';
+        return '<li>' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
+          '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + it.date : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span></li>';
+      }).join('') + '</ul></details>';
+  });
+  var el = $('bank'); el.innerHTML = h;
+  [].forEach.call(el.querySelectorAll('details.bsec'), function (d) { d.ontoggle = function () { bankOpen[b.sections[+d.getAttribute('data-i')].name] = d.open; }; });
+}
+
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
@@ -127,6 +152,9 @@ function render() {
   $('detail').classList.add('hide');
   [].forEach.call($('tabs').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
   if (tab === 'gaps' && !gapState.loaded && !gapState.loading) loadGaps();
+  if (tab === 'bank' && !bankState.loaded && !bankState.loading) loadBank();
+  if (tab === 'bank') { $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('rescoreBox').classList.add('hide'); $('bank').classList.remove('hide'); return renderBank(); }
+  $('bank').classList.add('hide');
   if (tab === 'gaps') { $('home').classList.add('hide'); $('rescoreBox').classList.add('hide'); $('gaps').classList.remove('hide'); return renderGaps(); }
   $('gaps').classList.add('hide'); $('rescoreBox').classList.remove('hide');
   $('home').classList.remove('hide');
@@ -175,7 +203,7 @@ function tick() {
 }
 
 function renderDetail(x) {
-  $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
+  $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
