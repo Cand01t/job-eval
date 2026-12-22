@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.36 (19/12/2026)';
+var APP_VERSION = '1.37 (22/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -92,6 +92,9 @@ details.bsec{padding:0}details.bsec>summary{list-style:none;cursor:pointer;displ
 textarea.ans,#revNote{margin-top:8px;font-size:14px}
 .ver{border-top:1px solid var(--line);padding:10px 0}.ver:first-of-type{border-top:0;padding-top:4px}
 .ver .vh{display:flex;align-items:center;gap:8px}.ver small{color:var(--mute);display:block;margin:2px 0 8px}
+.ver.old summary{list-style:none;cursor:pointer}.ver.old summary::-webkit-details-marker{display:none}.ver.old .vh::after{content:"▾";color:var(--mute);margin-left:auto}.ver.old[open] .vh::after{transform:rotate(180deg)}.vnote{display:block;color:var(--mute);font-size:13px;margin-top:2px}.ver.old small{margin-top:6px}
+.bitem{cursor:pointer}.bwait{display:block;margin-top:4px;font-size:12px;color:var(--teal)}.bedit{margin-top:8px;cursor:default}.bedit textarea{font-size:14px}.bedit .row{margin-top:8px}
+.pop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:12px}.popbox{background:var(--card);color:var(--ink);border-radius:18px;padding:16px;width:100%;max-width:560px;max-height:85vh;overflow:auto}.popbox h3{margin:0 0 6px}.plabel{font-size:12px;font-weight:700;color:var(--mute);margin:10px 0 4px}.pold{font-size:14px;line-height:1.45;color:var(--mute)}.popbox textarea{font-size:14px;line-height:1.45}.popbox .row{margin-top:12px}
 .ver .sc{font-size:13px;padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}
 .delta{font-size:12px;font-weight:700;color:var(--mute)}.delta.up{color:#15803d}.delta.down{color:#b91c1c}
 #toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
