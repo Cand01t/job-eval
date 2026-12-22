@@ -79,7 +79,7 @@ function renderGaps() {
       '<div class="gjobs">' + gr.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + '</button>'; }).join('') + '</div>' +
       ((gr.examples || []).length ? '<ul class="gex">' + gr.examples.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
       (gr.question ? '<p class="gq">' + esc(gr.question) + '</p>' : '');
-    if (done) h += '<p class="note">✓ Đã trả lời lúc ' + esc(done.at) + (done.revised ? ', đã xếp sửa CV ' + done.revised + ' job' : '') + ': ' + esc(done.text) + '</p>';
+    if (done) h += '<p class="note">Đã trả lời lúc ' + esc(done.at) + (done.revised ? ', đã xếp sửa CV ' + done.revised + ' job' : '') + ': ' + esc(done.text) + '</p>';
     else h += '<textarea class="gans" data-g="' + esc(gr.id) + '" rows="3" placeholder="Trả lời bằng chi tiết thật: việc gì, quy mô, con số">' + esc(d) + '</textarea>' +
       '<div class="gbtns"><button class="btn sec" type="button" data-save="' + esc(gr.id) + '">Lưu vào kho</button><button class="btn" type="button" data-rev="' + esc(gr.id) + '">Lưu & sửa CV ' + gr.jobs.length + ' job</button></div>';
     h += '</section>';
@@ -168,7 +168,7 @@ function renderBank() {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
         return '<li class="bitem" data-k="' + key + '">' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + it.date : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
-          (busy ? '<span class="bwait">✍️ Claude đang viết lại…</span>' :
+          (busy ? '<span class="bwait">Claude đang viết lại…</span>' :
            khoOpen === key ? '<div class="bedit"><textarea rows="3" data-k="' + key + '" placeholder="Muốn Claude viết lại thế nào? Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…">' + esc(khoDraft[it.text] || '') + '</textarea>' +
              '<div class="row"><button class="btn" data-send="' + key + '">Gửi Claude viết lại</button><button class="btn sec" data-cancel="1">Huỷ</button></div></div>' : '') + '</li>';
       }).join('') + '</ul></details>';
@@ -250,7 +250,7 @@ function render() {
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">⚠ Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">📍 Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job đã ẩn' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối / Bị loại)') + '</button>' : '');
   if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
@@ -270,10 +270,11 @@ function tick() {
   var run = items.filter(function (x) { return x.status === 'Đang chấm'; }).length;
   var fix = items.filter(function (x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status); }).length;
   wait += items.filter(function (x) { return x.status === 'Chờ sửa'; }).length;
-  var h = run || fix ? '⚙️ Claude đang ' + (run ? 'chấm <b>' + run + '</b> job' : '') + (run && fix ? ', ' : '') + (fix ? 'sửa <b>' + fix + '</b> CV' : '')
-        : wait ? '⏳ <b>' + wait + '</b> job đang chờ Claude nhận' : '✅ Hàng đợi trống';
+  var h = run || fix ? 'Claude đang ' + (run ? 'chấm <b>' + run + '</b> job' : '') + (run && fix ? ', ' : '') + (fix ? 'sửa <b>' + fix + '</b> CV' : '')
+        : wait ? '<b>' + wait + '</b> job đang chờ Claude nhận' : 'Hàng đợi trống';
   h += '<br><small>Claude bắt đầu chấm ngay khi có job mới.</small>';
-  if (wait && !run) h += '<br><button id="kickBtn" class="btn ghost" type="button" style="margin-top:8px;padding:9px">Gọi Claude chấm ngay</button>';
+  var busyNow = items.some(function (x) { return /^Đang (chấm|sửa)$/.test(x.status); });
+  if (wait && !busyNow) h += '<br><button id="kickBtn" class="btn ghost" type="button" style="margin-top:8px;padding:9px">Gọi Claude chấm ngay</button>';
   el.innerHTML = h;
   var kb = $('kickBtn');
   if (kb) kb.onclick = function () {
@@ -303,15 +304,15 @@ function renderDetail(x) {
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
-    if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">⚠️ ' + esc(x.error) + '</div>';
-    if (x.revising) h += '<div class="notice">✍️ Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
+    if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">' + esc(x.error) + '</div>';
+    if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc', location: 'Không làm việc tại TP.HCM', contract: 'Hợp đồng không chính thức', sales_role: 'Thực chất là việc sales' };
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
-    if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>⚠ Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
-    if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>📍 Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
+    if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
+    if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
-    var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? '✓ Đạt' : esc(x.quality)) : esc(x.quality);
+    var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
          (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
     if (seedMode) h += '<p class="note">Điểm tổng = Job fit ÷ 10. CV dựng từ CV gốc nên chất lượng chỉ kiểm tra đạt/không đạt, không cộng vào điểm.</p>';
