@@ -319,6 +319,7 @@ function renderDetail(x) {
     if (qc && qc.note) h += '<p class="note">' + esc(qc.note) + '</p>';
     if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
     h += '</div>';
+    h += fitCard(x, r);
     h += versionsCard(x, r);
     var gaps = r.residual_gaps || [];
     h += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>' + (gaps.length ? '' : '<p class="note">Không còn gap quan trọng.</p>');
@@ -363,6 +364,29 @@ function renderDetail(x) {
   };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
+}
+
+/* Bảng đối chiếu từng dòng JD ↔ CV mới nhất, mặc định thu gọn. Dữ liệu: result.fit_breakdown (Claude ghi khi chấm theo rubric) */
+var FIT_GROUPS = [['required', 'Yêu cầu (40% job fit)', 'Required'], ['duties', 'Trách nhiệm (độ phủ, trong Experience)', ''], ['other', 'Kinh nghiệm khác', ''], ['scope', 'Quy mô (30% job fit)', 'Scope']];
+function fitCard(x, r) {
+  var fb = r.fit_breakdown; if (!fb) return '';
+  var vs = x.versions || [], v = vs.length ? Math.max.apply(null, vs.map(function (y) { return +y.v || 1; })) : 1, mk = { ok: ['✓', 'm-ok'], half: ['½', 'm-half'], no: ['✗', 'm-no'] };
+  var num = function (n) { n = Number(n) || 0; return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
+  var body = '', total = 0;
+  FIT_GROUPS.forEach(function (g) {
+    var rows = fb[g[0]] || []; if (!rows.length) return;
+    var sub = g[2] && r[g[2].toLowerCase()] != null ? g[2] + ' ' + esc(r[g[2].toLowerCase()]) + '/100' : (g[0] === 'duties' && fb.duties_coverage != null ? 'Phủ ' + esc(fb.duties_coverage) + '%' : '');
+    body += '<tr class="grp"><td colspan="3">' + g[1] + (sub ? '<span>' + sub + '</span>' : '') + '</td></tr>';
+    rows.forEach(function (it) {
+      var m = mk[it.match] || mk.no; total += Number(it.pts) || 0;
+      body += '<tr><td><b>' + esc(it.jd) + '</b>' + (it.type ? '<small>' + esc(it.type) + '</small>' : '') + '</td><td><span class="mk ' + m[1] + '">' + m[0] + '</span>' + esc(it.comment || '') + '</td>' +
+              '<td class="pt"><b>+' + num(it.pts) + '</b><small>/' + num(it.max) + '</small></td></tr>';
+    });
+  });
+  var fit = x.fit !== '' && x.fit != null ? x.fit : Math.round(total);
+  return '<div class="card"><details class="fit"><summary><h3>Đối chiếu JD ↔ CV (v' + v + ')</h3><span class="tot">' + esc(fit) + '/100</span></summary><table>' + body + '</table>' +
+    '<div class="sum"><span>Job fit</span><span>' + esc(fit) + '/100 → ' + (fit / 10).toFixed(1) + '/10</span></div>' +
+    '<p class="note" style="margin-top:8px">✓ có bằng chứng rõ · ½ một phần / gián tiếp · ✗ chưa có. Số bên phải = điểm dòng đó góp vào job fit / tối đa của dòng.</p></details></div>';
 }
 
 function versionsCard(x, r) {
