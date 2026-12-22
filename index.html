@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.37 (22/12/2026)';
+var APP_VERSION = '1.38 (23/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -85,6 +85,7 @@ ul.sug{margin:0;padding-left:18px}ul.sug li{margin:4px 0}
 .sortbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--mute)}.sortbar button{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mute);font:500 13px var(--sans)}.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:6px;padding:5px 12px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}.tabbar button{flex:1;max-width:150px;border:none;background:transparent;color:var(--mute);font:600 11px var(--sans);padding:1px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;transition:color .15s}.tabbar button i{display:flex;align-items:center;justify-content:center;width:50px;height:24px;border-radius:12px;transition:background .15s}.tabbar button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.tabbar button svg .f{fill:currentColor;stroke:none}.tabbar button.on{color:var(--ink)}.tabbar button.on i{background:color-mix(in srgb,var(--acc) 28%,transparent)}
 .gcard .gh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.gcard .gh h3{margin:0;font-size:16px;text-transform:none;letter-spacing:0;color:var(--ink)}.gcount{flex:none;background:var(--acc);color:var(--accInk);border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px}.gjobs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.gjobs button{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:3px 10px;font:500 12px var(--sans)}.gex{margin:6px 0 8px;padding-left:18px;color:var(--mute);font-size:13px}.gq{font-weight:600;margin:8px 0 6px}.gbtns{display:flex;gap:8px;margin-top:8px}.gbtns .btn{flex:1;margin:0}.btn.sec{background:none;border:1px solid var(--acc);color:var(--teal)}
 details.bsec{padding:0}details.bsec>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 16px;font-weight:700}details.bsec>summary::-webkit-details-marker{display:none}details.bsec>summary::after{content:"▾";color:var(--mute);transition:transform .15s;flex:none}details.bsec[open]>summary::after{transform:rotate(180deg)}details.bsec>summary .gcount{margin-left:auto}.bitems{list-style:none;margin:0;padding:0 16px 12px}.bitems li{padding:9px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}.bmeta{display:block;margin-top:3px;font-size:12px;color:var(--mute)}.bnew{display:inline-block;background:color-mix(in srgb,var(--acc) 25%,transparent);color:var(--teal);border-radius:6px;padding:0 6px;margin-right:6px;font-weight:700}
+.stopbtn{width:100%;margin:0 0 10px;color:var(--bad);border-color:var(--bad)}
 .rescorebox{text-align:center;margin:18px 0 4px}.sortbar button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
 .foot{text-align:center;font-size:12px;color:var(--mute);margin:24px 0 8px;line-height:1.9}.foot a{color:var(--teal);font-weight:600}
@@ -121,6 +122,7 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
       <p id="qNote" class="note"></p>
+      <button type="button" id="stopBtn" class="btn sec stopbtn hide">⏹ Dừng tất cả job đang chấm</button>
       <div class="sortbar" id="sortBar"><span>Sắp xếp:</span><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button></div>
       <div id="list"></div>
     </section>

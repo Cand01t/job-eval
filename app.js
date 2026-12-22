@@ -26,6 +26,15 @@ $('rescoreBtn').onclick = function () {
     return api('rescoreAll').then(function (r) { toast('Đã xếp ' + (r.revise + r.fresh) + ' job chấm lại' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); refresh(true); });
   }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
 };
+$('stopBtn').onclick = function () {
+  var n = items.filter(function (x) { return /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }).length;
+  if (!n || !confirm('Dừng ' + n + ' job đang chờ hoặc đang chấm?\n• Job mới về "Lỗi" (bấm Thử lại khi muốn chấm).\n• Job đang sửa / chấm lại giữ nguyên bản CV cũ.\nPhiên Claude đang chạy (nếu có) sẽ bỏ kết quả của job đó.')) return;
+  var b = this; b.disabled = true;
+  api('stopAll').then(function (r) {
+    toast('Đã dừng ' + (r.fresh + r.jd + r.revise) + ' job' + (r.running ? '. Phiên Claude đang chạy sẽ tự bỏ kết quả' : ''));
+    refresh(true);
+  }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
+};
 /* ================= Tab "Thống kê gap" ================= */
 var tab = (function () { try { return localStorage.getItem('tab') || 'queue'; } catch (e) { return 'queue'; } })();
 /* Bộ nhớ đệm: mở tab là hiện ngay bản đã lưu; chỉ tải lại khi dữ liệu có thể đã đổi */
@@ -229,6 +238,7 @@ function render() {
   if (tab === 'gaps') { $('home').classList.add('hide'); $('rescoreBox').classList.add('hide'); $('gaps').classList.remove('hide'); return renderGaps(); }
   $('gaps').classList.add('hide'); $('rescoreBox').classList.remove('hide');
   $('home').classList.remove('hide');
+  $('stopBtn').classList.toggle('hide', !pending());
   var shown = items.filter(function (x) { return showHidden || !isHidden(x); });
   if (sortBy === 'score') {
     // Đã có điểm: cao → thấp; job đang chờ/chấm xếp sau; còn lại (lỗi, bị loại...) cuối cùng
