@@ -287,7 +287,7 @@ function tick() {
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
-  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
+  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'Không có') + '</p><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
   var done = x.status === 'Xong' || x.revising;
   if (done) {
