@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.49 (23/12/2026)';
+var APP_VERSION = '1.50 (23/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -189,16 +189,18 @@ function gisLoaded() { AUTH.init(); }
 /* Gọi backend: phiên dài hạn 180 ngày, hết hạn thì đăng nhập lại 1 lần */
 function api(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
+  // Khoá riêng của Hireme: app Chi tiêu cùng tên miền cand01t.github.io dùng khoá 'appSess' cho phiên của nó,
+  // dùng chung khoá thì hai app ghi đè phiên của nhau và cứ đổi app là phải đăng nhập lại.
   function sess() {
-    var v = null; try { v = localStorage.getItem('appSess'); } catch (e) {}
-    if (!v) { var m = document.cookie.match(/(?:^|; )appSess=([^;]+)/); if (m) { v = m[1]; try { localStorage.setItem('appSess', v); } catch (e) {} } }
+    var v = null; try { v = localStorage.getItem('hmSess'); } catch (e) {}
+    if (!v) { var m = document.cookie.match(/(?:^|; )hmSess=([^;]+)/); if (m) { v = m[1]; try { localStorage.setItem('hmSess', v); } catch (e) {} } }
     return v;
   }
   function keep(v) {
-    try { localStorage.setItem('appSess', v); } catch (e) {}
-    document.cookie = 'appSess=' + v + '; max-age=31536000; path=/; secure; samesite=strict';
+    try { localStorage.setItem('hmSess', v); } catch (e) {}
+    document.cookie = 'hmSess=' + v + '; max-age=31536000; path=/job-eval/; secure; samesite=strict';
   }
-  function drop() { try { localStorage.removeItem('appSess'); } catch (e) {} document.cookie = 'appSess=; max-age=0; path=/'; }
+  function drop() { try { localStorage.removeItem('hmSess'); } catch (e) {} document.cookie = 'hmSess=; max-age=0; path=/job-eval/'; }
   function go(retried) {
     var s0 = retried ? null : sess();
     return (s0 ? Promise.resolve({ fn: fn, args: args, session: s0 })
