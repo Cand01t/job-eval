@@ -355,7 +355,7 @@ function renderDetail(x) {
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
-         (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div><div class="kpi"><b>' + esc(x.interview) + '%</b><span>Khả năng phỏng vấn</span></div></div>';
+         (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div></div>';
     if (seedMode) h += '<p class="note">Điểm tổng = Job fit ÷ 10. CV dựng từ CV gốc nên chất lượng chỉ kiểm tra đạt/không đạt, không cộng vào điểm.</p>';
     if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
     if (qc && qc.note) h += '<p class="note">' + esc(qc.note) + '</p>';
