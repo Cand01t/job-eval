@@ -3,7 +3,7 @@
    → Claude chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var items = [], openId = null, pollTimer = null, loading = false, showHidden = false;
+var items = [], openId = (history.state && history.state.job) || null, pollTimer = null, loading = false, showHidden = false;
 /* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
 var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
 var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
@@ -70,7 +70,7 @@ function renderGaps() {
   var h = '<section class="card"><div class="hd"><h3>Gap còn tồn tại, gom theo nhóm</h3></div>' +
     '<p class="note">Lấy từ phiên bản CV mới nhất của các job đang hiện. Bỏ qua gap không thể khai thêm (tiếng Trung, bằng y dược, kinh nghiệm ngân hàng...). Trả lời một lần cho cả nhóm: câu trả lời vào tab Bank mới để dùng cho mọi job sau này.</p>' +
     '<p class="note">' + (g.updated ? 'Cập nhật lúc ' + esc(g.updated) : 'Chưa có thống kê') + (/^Lỗi/.test(g.status) ? ' · <span style="color:var(--bad)">' + esc(g.status) + '</span>' : '') + '</p>' +
-    '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang gom nhóm gap…' : '>Cập nhật thống kê') + '</button></section>';
+    '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang gom nhóm gap…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button></section>';
   if (!g.loaded) h += '<p class="note">Đang tải…</p>';
   else if (!g.groups.length) h += '<p class="note">' + (g.updated ? 'Không còn nhóm gap nào khai thêm được.' : 'Bấm "Cập nhật thống kê" để Claude gom nhóm gap.') + '</p>';
   g.groups.forEach(function (gr) {
@@ -138,10 +138,16 @@ function showKhoResult() {
     '<div class="plabel">Bản cũ</div><div class="pold">' + esc(e.text) + '</div>' +
     (ok ? '<div class="plabel">Bản mới (sửa tay được)</div><textarea id="khoNew" rows="6">' + esc(e.result) + '</textarea>' : '') +
     (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') +
-    '<div class="row">' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '') + '<button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button></div></div>';
+    '<div class="row">' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '<button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button></div></div>';
   document.body.appendChild(pop);
   function close(done) { pop.remove(); bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); renderBank(); if (done) showKhoResult(); }
   $('khoNo').onclick = function () { api('rejectKhoEdit', e.id).catch(function () {}); close(true); };
+  if (!ok) $('khoRetry').onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Đang gửi...';
+    api('rejectKhoEdit', e.id).catch(function () {}).then(function () { return api('requestKhoEdit', { section: e.section, src: e.src === 'Bank mới' ? 'Bank mới' : 'Kho', text: e.text, instruction: e.instruction }); })
+      .then(function (r) { pop.remove(); bankState.edits = bankState.edits.filter(function (y) { return y.id !== e.id; }).concat([{ id: r.id, text: e.text, section: e.section, src: e.src, instruction: e.instruction, status: 'Chờ', result: '', note: '' }]); saveBank(); renderBank(); schedKho(); toast('Đã gửi lại, Claude đang viết'); })
+      .catch(function (er) { toast(er.message); b.disabled = false; b.textContent = 'Thử lại'; });
+  };
   if (ok) $('khoOk').onclick = function () {
     var b = this, val = $('khoNew').value.trim(); b.disabled = true; b.textContent = 'Đang lưu...';
     api('acceptKhoEdit', e.id, val).then(function (r) {
@@ -289,7 +295,7 @@ function tick() {
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
   var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
-    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : 'Viết cover letter') + '</button></div>';
+    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button></div>';
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
   if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
@@ -339,7 +345,7 @@ function renderDetail(x) {
   } else if (x.status === 'Lỗi') {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
-    if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">' + esc(x.error) + '</div>';
+    if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">' + esc(x.error) + (x.revision && /chưa được|lỗi/i.test(x.error) ? '<br><button class="btn" id="revRetry" type="button" style="margin-top:8px">Thử lại</button>' : '') + '</div>';
     if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc', location: 'Không làm việc tại TP.HCM', contract: 'Hợp đồng không chính thức', sales_role: 'Thực chất là việc sales' };
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
@@ -377,8 +383,7 @@ function renderDetail(x) {
     if ((r.keywords || []).length) h += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
     h += '</div>';
   }
-  h += '<div class="card"><a href="' + esc(x.link) + '" target="_blank" rel="noopener" class="lnk">Mở job post</a>' +
-       (x.status !== 'Đang chấm' ? ' · <a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a>' : '') + '</div>';
+  if (x.status !== 'Đang chấm') h += '<div class="card"><a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a></div>';
   d.innerHTML = h;
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
@@ -399,6 +404,7 @@ function renderDetail(x) {
     api('setJD', x.id, t).then(function (it) { delete (drafts[x.id] || {}).jd; saveDrafts(); toast(it.status === 'Chờ JD' ? 'LinkedIn đang tạm chặn, app sẽ tự đọc lại JD sau' : 'Đã có JD, Claude sẽ chấm ngay'); refresh(true); })
       .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Gửi & chấm'; });
   };
+  if ($('revRetry')) $('revRetry').onclick = function () { this.disabled = true; act(api('retryRevision', x.id), 'Đã xếp hàng sửa lại'); };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
 }
