@@ -197,6 +197,7 @@ function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
 
+function coverBusy() { return items.some(function (x) { return x.cover && /^(Chờ|Đang viết)$/.test(x.cover.status); }); }
 function pending() { return items.some(function (x) { return /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
 /* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
 var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
@@ -216,7 +217,7 @@ function refresh(quiet) {
 }
 function schedule() {
   clearTimeout(pollTimer);
-  if (pending() && document.visibilityState === 'visible') pollTimer = setTimeout(function () { refresh(true); }, 60000);
+  if ((pending() || coverBusy()) && document.visibilityState === 'visible') pollTimer = setTimeout(function () { refresh(true); }, 60000);
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(true); else clearTimeout(pollTimer); });
 
@@ -284,11 +285,45 @@ function tick() {
   };
 }
 
+/* Đầu trang job: mở trang ứng tuyển + cover letter (Claude viết từ JD + CV mới nhất, qua /humanizer) */
+function topActions(x) {
+  var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
+  var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
+    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : 'Viết cover letter') + '</button></div>';
+  if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
+  if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
+  if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
+  if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(c.at) : '') + ')</small></summary>' +
+    '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button></details>';
+  return h;
+}
+var coverOpen = {};
+document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('cover')) coverOpen[d.getAttribute('data-id')] = d.open; }, true);
+function wireTop(x) {
+  var b = $('coverBtn');
+  if (b) b.onclick = function () {
+    if (x.cover && x.cover.status === 'Xong' && !confirm('Viết lại cover letter? Bản hiện tại sẽ được thay bằng bản mới.')) return;
+    b.disabled = true; b.textContent = 'Đang gửi...';
+    api('requestCover', x.id).then(function (r) {
+      x.cover = r.cover; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+      toast(r.fire && !r.fire.ok ? 'Đã xếp hàng, nhưng ' + r.fire.error : 'Claude đang viết cover letter');
+      render(); clearTimeout(pollTimer); pollTimer = setTimeout(function () { refresh(true); }, 60000);
+    }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Viết cover letter'; });
+  };
+  var cp = $('coverCopy');
+  if (cp) cp.onclick = function () {
+    var t = x.cover.text;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Đã copy cover letter'); }).catch(function () {
+      var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Đã copy cover letter'); } catch (e) { toast('Không copy được, chọn và copy tay'); } ta.remove();
+    });
+  };
+}
+
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p><p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
-       '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>';
+       '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
     var cur = disp(x);
@@ -346,6 +381,7 @@ function renderDetail(x) {
        (x.status !== 'Đang chấm' ? ' · <a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a>' : '') + '</div>';
   d.innerHTML = h;
   $('backBtn').onclick = function () { goBack(); };
+  wireTop(x);
   Array.prototype.forEach.call(d.querySelectorAll('.chip[data-st]'), function (b) {
     b.onclick = function () { pickStage(x, b.getAttribute('data-st'), b); };
   });
