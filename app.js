@@ -404,11 +404,16 @@ function versionsCard(x, r) {
     var links = '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
     if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
-    else h += '<details class="ver old"><summary><div class="vh">' + head + '</div>' + (v.note ? '<span class="vnote">' + esc(v.note) + '</span>' : '') + '</summary>' +   // bản cũ: thu gọn, chỉ hiện điểm + đã sửa gì
-         '<small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + '</small>' + links + '</details>';
+    else {
+      if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
+      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+      if (i === vs.length - 1) h += '</details>';
+    }
   });
   return h + '</div>';
 }
+var verOpen = {};
+document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('oldvers')) verOpen[d.getAttribute('data-id')] = d.open; }, true);
 
 function sendRevision(x, btn) {
   var gaps = (x.result || {}).residual_gaps || [], dr = drafts[x.id] || { a: {}, note: '' };
