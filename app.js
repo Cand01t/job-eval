@@ -21,7 +21,7 @@ $('rescoreBtn').onclick = function () {
     var n = p.revise + p.fresh;
     if (!n) { toast('Không có job nào cần chấm lại'); return; }
     var ok = confirm('Chấm lại ' + n + ' job đang hiện theo skill mới nhất (dựng lại CV từ đầu, ra phiên bản mới, giữ trạng thái apply).\n' +
-      (p.skipped ? 'Bỏ qua ' + p.skipped + ' job đã ẩn, chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
+      (p.skipped ? 'Bỏ qua ' + p.skipped + ' job đã ẩn, đã apply trở lên, chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
     if (!ok) return;
     return api('rescoreAll').then(function (r) { toast('Đã xếp ' + (r.revise + r.fresh) + ' job chấm lại' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); refresh(true); });
   }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
@@ -249,11 +249,11 @@ function render() {
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
-    return '<a href="#" class="item" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
+    return '<a href="#" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
-    (nHidden ? '<button id="hidBtn" class="linkbtn" type="button">' + (showHidden ? 'Ẩn lại ' + nHidden + ' job đã ẩn' : 'Hiện ' + nHidden + ' job đã ẩn (Không apply / Bị từ chối / Bị loại)') + '</button>' : '');
-  if ($('hidBtn')) $('hidBtn').onclick = function () { showHidden = !showHidden; render(); };
+    (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
+  if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
   tick();
 }
 
