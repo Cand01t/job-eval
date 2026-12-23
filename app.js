@@ -329,7 +329,14 @@ document.addEventListener('toggle', function (e) { var d = e.target; if (d.class
 function wireTop(x) {
   var b = $('coverBtn');
   if (b) b.onclick = function () {
-    if (x.cover && x.cover.status === 'Xong' && !confirm('Viết lại cover letter? Bản hiện tại sẽ được thay bằng bản mới.')) return;
+    // Bấm 2 lần mới gửi, tránh bấm nhầm: lần 1 chỉ đổi nút sang trạng thái chờ xác nhận trong 4 giây
+    if (!b.armed) {
+      var label = b.textContent; b.armed = true; b.classList.add('armed');
+      b.textContent = x.cover && x.cover.status === 'Xong' ? 'Bấm lần nữa: thay thư cũ' : 'Bấm lần nữa để viết';
+      b.disarm = setTimeout(function () { b.armed = false; b.classList.remove('armed'); b.textContent = label; }, 4000);
+      return;
+    }
+    clearTimeout(b.disarm); b.armed = false; b.classList.remove('armed');
     b.disabled = true; b.textContent = 'Đang gửi...';
     api('requestCover', x.id).then(function (r) {
       x.cover = r.cover; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
