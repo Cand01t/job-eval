@@ -110,7 +110,7 @@ function renderGaps() {
 
 /* ================= Tab "Kho kinh nghiệm" ================= */
 var bankState = (function () { var c = readCache('bankCache'); return c ? { loaded: true, loading: false, sections: c.sections || [], added: c.added || 0, sig: c.sig, edits: c.edits || [] } : { loaded: false, loading: false, sections: [], added: 0, edits: [] }; })(), bankOpen = {};
-var khoOpen = null, khoDraft = {}, khoTimer = null, khoShown = {};   // khoOpen = mục đang mở ô hướng dẫn ("i:j")
+var khoAdd = null, khoOpen = null, khoDraft = {}, khoTimer = null, khoShown = {};   // khoOpen = mục đang mở ô hướng dẫn ("i:j")
 function saveBank() { saveCache('bankCache', { sections: bankState.sections, added: bankState.added, sig: bankState.sig, edits: bankState.edits }); }
 function editFor(text) { return (bankState.edits || []).filter(function (e) { return e.text === text; })[0]; }
 function khoBusy() { return (bankState.edits || []).some(function (e) { return /^(Chờ|Đang viết)$/.test(e.status); }); }
@@ -177,13 +177,29 @@ function renderBank() {
           (busy ? '<span class="bwait">Claude đang viết lại…</span>' :
            khoOpen === key ? '<div class="bedit"><textarea rows="3" data-k="' + key + '" placeholder="Muốn Claude viết lại thế nào? Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…">' + esc(khoDraft[it.text] || '') + '</textarea>' +
              '<div class="row"><button class="btn" data-send="' + key + '">Gửi Claude viết lại</button><button class="btn sec" data-cancel="1">Huỷ</button></div></div>' : '') + '</li>';
-      }).join('') + '</ul></details>';
+      }).join('') + (/ — /.test(sc.name) ? (khoAdd === i ? '<li class="badd"><div class="bedit"><textarea rows="4" data-add="' + i + '" placeholder="Kinh nghiệm mới ở vai trò này: việc gì, quy mô (team, ngân sách, số người), kết quả có số. Viết tiếng Việt hay tiếng Anh đều được.">' + esc(khoDraft['add:' + sc.name] || '') + '</textarea>' +
+        '<div class="row"><button class="btn" data-addsave="' + i + '">Lưu vào kho</button><button class="btn sec" data-addcancel="1">Huỷ</button></div></div></li>' : '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới</button></li>') : '') + '</ul></details>';
   });
   var el = $('bank'); el.innerHTML = h;
   [].forEach.call(el.querySelectorAll('details.bsec'), function (d) { d.ontoggle = function () { bankOpen[b.sections[+d.getAttribute('data-i')].name] = d.open; }; });
   function itemOf(key) { var p = key.split(':'), sc = b.sections[+p[0]]; return { sc: sc, it: sc.items[+p[1]] }; }
   el.onclick = function (ev) {
     var t = ev.target;
+    if (t.closest('.badd')) {
+      var ao = t.getAttribute('data-addopen'), as = t.getAttribute('data-addsave');
+      if (ao != null) { khoAdd = +ao; khoOpen = null; renderBank(); var ta = el.querySelector('textarea[data-add="' + ao + '"]'); if (ta) ta.focus(); }
+      if (t.getAttribute('data-addcancel')) { khoAdd = null; renderBank(); }
+      if (as != null) {
+        var sc = b.sections[+as], val = (el.querySelector('textarea[data-add="' + as + '"]') || {}).value || '';
+        if (val.trim().length < 10) { toast('Viết rõ hơn một chút: việc gì, quy mô, kết quả'); return; }
+        t.disabled = true; t.textContent = 'Đang lưu...';
+        api('addBankItem', { section: sc.name, text: val.trim() }).then(function (r) {
+          sc.items.push(r.item); delete khoDraft['add:' + sc.name]; khoAdd = null; bankState.added = (bankState.added || 0) + 1; saveBank(); renderBank();
+          toast('Đã lưu vào kho. Chạm vào mục đó nếu muốn Claude viết lại thành bullet');
+        }).catch(function (e) { toast(e.message); t.disabled = false; t.textContent = 'Lưu vào kho'; });
+      }
+      return;
+    }
     if (t.closest('.bedit')) {
       if (t.getAttribute('data-cancel')) { khoOpen = null; renderBank(); }
       var sk = t.getAttribute('data-send');
@@ -196,7 +212,12 @@ function renderBank() {
     khoOpen = khoOpen === k ? null : k; renderBank();
     var ta2 = el.querySelector('textarea[data-k="' + k + '"]'); if (ta2) ta2.focus();
   };
-  el.oninput = function (ev) { var k = ev.target.getAttribute && ev.target.getAttribute('data-k'); if (k && ev.target.tagName === 'TEXTAREA') khoDraft[itemOf(k).it.text] = ev.target.value; };
+  el.oninput = function (ev) {
+    var t = ev.target; if (t.tagName !== 'TEXTAREA') return;
+    var k = t.getAttribute('data-k'), a = t.getAttribute('data-add');
+    if (k) khoDraft[itemOf(k).it.text] = t.value;
+    if (a != null) khoDraft['add:' + b.sections[+a].name] = t.value;
+  };
 }
 
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
