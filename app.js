@@ -326,7 +326,8 @@ function tick() {
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
   var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
-    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button></div>';
+    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
+    (x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
   if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
@@ -353,6 +354,20 @@ function wireTop(x) {
       toast(r.fire && !r.fire.ok ? 'Đã xếp hàng, nhưng ' + r.fire.error : 'Claude đang viết cover letter');
       render(); clearTimeout(pollTimer); pollTimer = setTimeout(function () { refresh(true); }, 60000);
     }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Viết cover letter'; });
+  };
+  var rb = $('rescoreOneBtn');
+  if (rb) rb.onclick = function () {
+    // Bấm 2 lần như nút cover letter: tốn 1 lượt Claude, dựng lại CV từ đầu theo skill mới nhất
+    if (!rb.armed) {
+      rb.armed = true; rb.classList.add('armed'); rb.textContent = 'Bấm lần nữa: dựng lại CV';
+      rb.disarm = setTimeout(function () { rb.armed = false; rb.classList.remove('armed'); rb.textContent = 'Chấm lại job này'; }, 4000);
+      return;
+    }
+    clearTimeout(rb.disarm); rb.disabled = true; rb.textContent = 'Đang gửi...';
+    api('rescoreOne', x.id).then(function (r) {
+      toast(r.fire && !r.fire.ok ? 'Đã xếp chấm lại. Chưa gọi được Claude ngay, app tự gọi lại sau ít phút' : 'Đã xếp chấm lại job này theo skill mới nhất');
+      refresh(true);
+    }).catch(function (e) { toast(e.message); render(); });
   };
   var cp = $('coverCopy');
   if (cp) cp.onclick = function () {
