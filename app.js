@@ -179,7 +179,9 @@ function showKhoResult() {
 }
 function loadBank() {
   if (bankState.loading) return; bankState.loading = true; var sig = qSig();
-  api('getBank').then(function (b) { bankState = { loaded: true, loading: false, sections: b.sections || [], added: b.added || 0, sig: sig, edits: b.edits || [] }; saveBank(); if (tab === 'bank' && !openId) { render(); showKhoResult(); } schedKho(); })
+  api('getBank').then(function (b) {
+    if (!b || !b.sections) { bankState.loading = false; if (!loadBank.retried) { loadBank.retried = 1; return setTimeout(loadBank, 1500); } throw new Error('Máy chủ chưa trả dữ liệu kho, bấm lại tab Kho sau ít phút'); }
+    loadBank.retried = 0; bankState = { loaded: true, loading: false, sections: b.sections || [], added: b.added || 0, sig: sig, edits: b.edits || [] }; saveBank(); if (tab === 'bank' && !openId) { render(); showKhoResult(); } schedKho(); })
     .catch(function (e) { bankState.loading = false; toast(e.message); });
 }
 function renderBank() {

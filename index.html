@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.22.1'; // build 56
+var APP_VERSION = '1.22.2'; // build 57
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -218,6 +218,7 @@ function api(fn) {
         if (j.session) keep(j.session); else if (s0) keep(s0);
         if (j.code === 'auth' && !retried) { drop(); if (!s0) AUTH.clear(); return go(true); }
         if (j.error) throw new Error(j.error);
+        if (!('result' in j)) throw new Error('Máy chủ không trả kết quả cho ' + fn + ', thử lại sau ít phút');
         return j.result;
       });
   }
