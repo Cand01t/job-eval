@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.52 (24/12/2026)';
+var APP_VERSION = '1.53 (24/12/2026)';
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -102,6 +102,7 @@ button:disabled,.btn:disabled{cursor:not-allowed}
 .fit table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.fit td{border-top:1px solid var(--line);padding:8px 4px;vertical-align:top;line-height:1.35}.fit td:first-child{width:38%}.fit td small{display:block;color:var(--mute);font-size:11px;margin-top:2px}.fit td.pt{text-align:right;white-space:nowrap;width:52px}.fit td.pt small{display:inline;margin:0}
 .fit tr.grp td{border-top:0;padding:14px 4px 4px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--teal)}.fit tr.grp span{float:right;color:var(--mute);text-transform:none;letter-spacing:0;font-weight:600}
 .mk{display:inline-block;width:18px;font-weight:800}.m-ok{color:var(--ok)}.m-half{color:var(--warn)}.m-no{color:var(--bad)}.fit .sum{display:flex;justify-content:space-between;border-top:2px solid var(--line);margin-top:4px;padding:10px 4px 0;font-weight:800}
+.sortbar button{white-space:nowrap}.sortbar>span{white-space:nowrap}.sortbar{flex-wrap:wrap;row-gap:6px}.sortbar .tgl{margin-left:6px}.sortbar .tgl::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;margin-right:6px;vertical-align:1px}.sortbar .tgl.on::before{background:currentColor}
 .rescorebox{text-align:center;margin:18px 0 4px}.sortbar button.on{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .linkbtn{display:block;margin:12px auto 0;background:none;border:0;color:var(--mute);font:500 13px var(--sans);text-decoration:underline}
 .foot{text-align:center;font-size:12px;color:var(--mute);margin:24px 0 8px;line-height:1.9}.foot a{color:var(--teal);font-weight:600}
@@ -138,7 +139,7 @@ textarea.ans,#revNote{margin-top:8px;font-size:14px}
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
       <p id="qNote" class="note"></p>
-      <div class="sortbar" id="sortBar"><span>Sắp xếp:</span><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button></div>
+      <div class="sortbar" id="sortBar"><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button><button type="button" id="onlyNewBtn" class="tgl" aria-pressed="false">Chưa apply</button></div>
       <div id="list"></div>
     </section>
   </div>
