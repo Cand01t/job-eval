@@ -112,7 +112,25 @@ function renderGaps() {
 
 /* ================= Tab "Kho kinh nghiệm" ================= */
 var bankState = (function () { var c = readCache('bankCache'); return c ? { loaded: true, loading: false, sections: c.sections || [], added: c.added || 0, sig: c.sig, edits: c.edits || [] } : { loaded: false, loading: false, sections: [], added: 0, edits: [] }; })(), bankOpen = {};
-var khoAdd = null, khoOpen = null, khoDraft = {}, khoTimer = null, khoShown = {};   // khoOpen = mục đang mở ô hướng dẫn ("i:j")
+var khoTimer = null, khoShown = {};
+var khoDraft = (function () { try { return JSON.parse(localStorage.getItem('khoDraft') || '{}'); } catch (e) { return {}; } })();   // nháp chữ đang gõ, giữ cả khi thoát app
+function saveKhoDraft() { try { localStorage.setItem('khoDraft', JSON.stringify(khoDraft)); } catch (e) {} }
+/* Trình sửa phủ kín màn hình: che danh sách + thanh tab để không chạm nhầm khi bàn phím bật */
+function khoSheet(o) {
+  if ($('khoSheet')) return;
+  var sh = document.createElement('div'); sh.id = 'khoSheet'; sh.className = 'sheet';
+  sh.innerHTML = '<div class="sheethd"><b>' + esc(o.title) + '</b><span class="note">' + esc(o.sub) + '</span></div>' +
+    (o.orig ? '<div class="plabel">Nội dung hiện tại</div><div class="pold">' + esc(o.orig) + '</div>' : '') +
+    '<div class="plabel">' + esc(o.label) + '</div><textarea id="khoTa" rows="6" placeholder="' + esc(o.ph) + '">' + esc(khoDraft[o.dk] || '') + '</textarea>' +
+    '<div class="sheetft"><button class="btn sec" id="khoCancel">Huỷ</button><button class="btn" id="khoGo">' + esc(o.go) + '</button></div>';
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  var ta = $('khoTa');
+  ta.oninput = function () { if (ta.value.trim()) khoDraft[o.dk] = ta.value; else delete khoDraft[o.dk]; saveKhoDraft(); };
+  function close() { sh.remove(); document.body.classList.remove('sheetopen'); if (tab === 'bank' && !openId) renderBank(); }
+  $('khoCancel').onclick = close;   // nháp vẫn giữ, mở lại là còn
+  $('khoGo').onclick = function () { o.send(ta.value, this, function () { delete khoDraft[o.dk]; saveKhoDraft(); close(); }); };
+  setTimeout(function () { ta.focus(); }, 50);
+}
 function saveBank() { saveCache('bankCache', { sections: bankState.sections, added: bankState.added, sig: bankState.sig, edits: bankState.edits }); }
 function editFor(text) { return (bankState.edits || []).filter(function (e) { return e.text === text; })[0]; }
 function khoBusy() { return (bankState.edits || []).some(function (e) { return /^(Chờ|Đang viết)$/.test(e.status); }); }
@@ -120,11 +138,11 @@ function loadKhoEdits() {
   api('getKhoEdits').then(function (r) { bankState.edits = r.edits || []; saveBank(); if (tab === 'bank' && !openId) { renderBank(); showKhoResult(); } schedKho(); }).catch(function () { schedKho(); });
 }
 function schedKho() { clearTimeout(khoTimer); if (khoBusy() && tab === 'bank') khoTimer = setTimeout(loadKhoEdits, 20000); }
-function sendKhoEdit(sc, it, ins, btn) {
+function sendKhoEdit(sc, it, ins, btn, done) {
   if (ins.trim().length < 5) { toast('Ghi rõ hơn muốn Claude viết lại thế nào'); return; }
   btn.disabled = true; btn.textContent = 'Đang gửi...';
   api('requestKhoEdit', { section: sc.name, src: it.src === 'Bank mới' ? 'Bank mới' : 'Kho', text: it.text, kind: it.kind, instruction: ins.trim() }).then(function (r) {
-    delete khoDraft[it.text]; khoOpen = null;
+    done();
     bankState.edits = (bankState.edits || []).concat([{ id: r.id, text: it.text, section: sc.name, instruction: ins.trim(), status: 'Chờ', result: '', note: '' }]); saveBank();
     toast(r.fire && !r.fire.ok ? 'Đã lưu yêu cầu, nhưng ' + r.fire.error : 'Đã gửi, Claude đang viết lại (khoảng vài phút)');
     renderBank(); schedKho();
@@ -176,51 +194,38 @@ function renderBank() {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
         return '<li class="bitem" data-k="' + key + '">' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + it.date : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
-          (busy ? '<span class="bwait">Claude đang viết lại…</span>' :
-           khoOpen === key ? '<div class="bedit"><textarea rows="3" data-k="' + key + '" placeholder="Muốn Claude viết lại thế nào? Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…">' + esc(khoDraft[it.text] || '') + '</textarea>' +
-             '<div class="row"><button class="btn" data-send="' + key + '">Gửi Claude viết lại</button><button class="btn sec" data-cancel="1">Huỷ</button></div></div>' : '') + '</li>';
-      }).join('') + (/ — /.test(sc.name) ? (khoAdd === i ? '<li class="badd"><div class="bedit"><textarea rows="4" data-add="' + i + '" placeholder="Kinh nghiệm mới ở vai trò này: việc gì, quy mô (team, ngân sách, số người), kết quả có số. Viết tiếng Việt hay tiếng Anh đều được.">' + esc(khoDraft['add:' + sc.name] || '') + '</textarea>' +
-        '<div class="row"><button class="btn" data-addsave="' + i + '">Lưu vào kho</button><button class="btn sec" data-addcancel="1">Huỷ</button></div></div></li>' : '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới</button></li>') : '') + '</ul></details>';
+          (busy ? '<span class="bwait">Claude đang viết lại…</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
+      }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
   });
   var el = $('bank'); el.innerHTML = h;
   [].forEach.call(el.querySelectorAll('details.bsec'), function (d) { d.ontoggle = function () { bankOpen[b.sections[+d.getAttribute('data-i')].name] = d.open; }; });
   function itemOf(key) { var p = key.split(':'), sc = b.sections[+p[0]]; return { sc: sc, it: sc.items[+p[1]] }; }
   el.onclick = function (ev) {
-    var t = ev.target;
-    if (t.closest('.badd')) {
-      var ao = t.getAttribute('data-addopen'), as = t.getAttribute('data-addsave');
-      if (ao != null) { khoAdd = +ao; khoOpen = null; renderBank(); var ta = el.querySelector('textarea[data-add="' + ao + '"]'); if (ta) ta.focus(); }
-      if (t.getAttribute('data-addcancel')) { khoAdd = null; renderBank(); }
-      if (as != null) {
-        var sc = b.sections[+as], val = (el.querySelector('textarea[data-add="' + as + '"]') || {}).value || '';
-        if (val.trim().length < 10) { toast('Viết rõ hơn một chút: việc gì, quy mô, kết quả'); return; }
-        t.disabled = true; t.textContent = 'Đang lưu...';
-        api('addBankItem', { section: sc.name, text: val.trim() }).then(function (r) {
-          sc.items.push(r.item); delete khoDraft['add:' + sc.name]; khoAdd = null; bankState.added = (bankState.added || 0) + 1; saveBank(); renderBank();
-          toast('Đã lưu vào kho. Chạm vào mục đó nếu muốn Claude viết lại thành bullet');
-        }).catch(function (e) { toast(e.message); t.disabled = false; t.textContent = 'Lưu vào kho'; });
-      }
-      return;
-    }
-    if (t.closest('.bedit')) {
-      if (t.getAttribute('data-cancel')) { khoOpen = null; renderBank(); }
-      var sk = t.getAttribute('data-send');
-      if (sk) { var o = itemOf(sk), ta = el.querySelector('textarea[data-k="' + sk + '"]'); sendKhoEdit(o.sc, o.it, ta.value, t); }
-      return;
+    var t = ev.target, ao = t.getAttribute && t.getAttribute('data-addopen');
+    if (ao != null) {
+      var sc = b.sections[+ao];
+      return khoSheet({ title: 'Thêm kinh nghiệm mới', sub: sc.name, label: 'Kinh nghiệm mới', go: 'Lưu vào kho', dk: 'add:' + sc.name,
+        ph: 'Việc gì, quy mô (team, ngân sách, số người), kết quả có số. Viết tiếng Việt hay tiếng Anh đều được.',
+        send: function (val, btn, done) {
+          if (val.trim().length < 10) { toast('Viết rõ hơn một chút: việc gì, quy mô, kết quả'); return; }
+          btn.disabled = true; btn.textContent = 'Đang lưu...';
+          api('addBankItem', { section: sc.name, text: val.trim() }).then(function (r) {
+            sc.items.push(r.item); bankState.added = (bankState.added || 0) + 1; saveBank(); done(); renderBank();
+            toast('Đã lưu vào kho. Chạm vào mục đó nếu muốn Claude viết lại thành bullet');
+          }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Lưu vào kho'; });
+        } });
     }
     var li = t.closest('li.bitem'); if (!li) return;
-    var k = li.getAttribute('data-k'), o2 = itemOf(k), ed = editFor(o2.it.text);
+    var o = itemOf(li.getAttribute('data-k')), ed = editFor(o.it.text);
     if (ed && /^(Chờ|Đang viết)$/.test(ed.status)) return;
-    khoOpen = khoOpen === k ? null : k; renderBank();
-    var ta2 = el.querySelector('textarea[data-k="' + k + '"]'); if (ta2) ta2.focus();
-  };
-  el.oninput = function (ev) {
-    var t = ev.target; if (t.tagName !== 'TEXTAREA') return;
-    var k = t.getAttribute('data-k'), a = t.getAttribute('data-add');
-    if (k) khoDraft[itemOf(k).it.text] = t.value;
-    if (a != null) khoDraft['add:' + b.sections[+a].name] = t.value;
+    khoSheet({ title: 'Nhờ Claude viết lại', sub: o.sc.name, orig: o.it.text, label: 'Muốn Claude viết lại thế nào?', go: 'Gửi Claude viết lại', dk: o.it.text,
+      ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…',
+      send: function (val, btn, done) { sendKhoEdit(o.sc, o.it, val, btn, done); } });
   };
 }
+
+document.addEventListener('focusin', function (e) { if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) document.body.classList.add('typing'); });
+document.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(TEXTAREA|INPUT)$/.test(a.tagName)) document.body.classList.remove('typing'); }, 100); });
 
 function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
