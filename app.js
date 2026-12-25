@@ -3,7 +3,8 @@
    → Claude chạy /resume-evaluator, ghi kết quả về sheet → app đọc và hiển thị. */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var items = [], openId = (history.state && history.state.job) || null, pollTimer = null, loading = false, showHidden = false;
+var hashJob = function () { var m = location.hash.match(/^#job=([\w-]+)/); return m ? m[1] : null; };   // link riêng cho từng job: …/#job=<id>
+var items = [], itemsFresh = false, openId = (history.state && history.state.job) || hashJob() || null, pollTimer = null, loading = false, showHidden = false;
 /* 8 trạng thái: Chờ và Đã chấm do hệ thống đặt; các trạng thái còn lại anh tự chọn trong trang chi tiết */
 var STAGES = ['Chờ', 'Đã chấm', 'Đã apply', 'Không apply', 'Đã phỏng vấn', 'Đã bị từ chối', 'Đã nhận offer', 'Từ chối offer'];
 var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wait', 'Đang chấm': 'run', 'Đang sửa': 'run', 'Đã chấm': 'ok', 'Đã apply': 'app', 'Không apply': 'mute', 'Đã phỏng vấn': 'int',
@@ -53,7 +54,7 @@ function ensureTab(t) {
 $('tabs').onclick = function (e) {
   var btn = e.target.closest && e.target.closest('button[data-tab]'); if (!btn) return;
   var t = btn.getAttribute('data-tab');
-  if (openId) { openId = null; try { history.replaceState(null, ''); } catch (er) {} }   // đang xem chi tiết job: về danh sách của tab
+  if (openId) { openId = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (er) {} }   // đang xem chi tiết job: về danh sách của tab
   else if (t === tab) { window.scrollTo(0, 0); return; }
   tab = t; try { localStorage.setItem('tab', t); } catch (er) {}
   ensureTab(t); render(); window.scrollTo(0, 0);
@@ -243,7 +244,7 @@ function refresh(quiet) {
   if (loading) return; loading = true;
   if (!quiet) $('syncPill').classList.remove('hide');
   api('list').then(function (r) {
-    items = r || []; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+    items = r || []; itemsFresh = true; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
     if (tab === 'bank' && bankState.loaded && bankState.sig !== qSig()) loadBank();
     var f = document.activeElement;
     if (openId && f && f.tagName === 'TEXTAREA' && $('detail').contains(f)) return;   // đang gõ thì không vẽ lại
@@ -265,7 +266,7 @@ function pill(x) {
 }
 
 function render() {
-  if (openId) { var it = items.filter(function (x) { return x.id === openId; })[0]; if (it) return renderDetail(it); openId = null; }
+  if (openId) { var it = items.filter(function (x) { return x.id === openId; })[0]; if (it) return renderDetail(it); if (itemsFresh) { openId = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (er) {} } }
   $('detail').classList.add('hide');
   [].forEach.call($('tabs').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
   if (tab === 'gaps' && !gapState.loaded && !gapState.loading) loadGaps();
@@ -287,7 +288,7 @@ function render() {
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
-    return '<a href="#" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
+    return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
@@ -538,9 +539,9 @@ function pickStage(x, s, btn) {
 }
 
 /* Nút Back của điện thoại: trang chi tiết là 1 bước trong lịch sử, Back quay về danh sách thay vì thoát app */
-function openDetail(id) { openId = id; history.pushState({ job: id }, ''); render(); window.scrollTo(0, 0); }
-function goBack() { if (history.state && history.state.job) history.back(); else { openId = null; render(); } }
-window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || null; render(); window.scrollTo(0, 0); });
+function openDetail(id) { openId = id; history.pushState({ job: id }, '', '#job=' + id); render(); window.scrollTo(0, 0); }
+function goBack() { if (history.state && history.state.job && history.length > 1 && !goBack.direct) history.back(); else { openId = null; goBack.direct = false; history.replaceState(null, '', location.pathname + location.search); render(); } }
+window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || hashJob() || null; render(); window.scrollTo(0, 0); });
 
 function jdBox(x) {
   return '<label for="fixJd">Dán nội dung JD, hoặc link tới tin tuyển dụng này ở trang khác</label><textarea id="fixJd" rows="6" placeholder="Nội dung JD, hoặc link (trang tuyển dụng của công ty, ITviec, TopCV...)">' + esc((drafts[x.id] || {}).jd || '') + '</textarea>' +
@@ -552,7 +553,9 @@ function act(p, msg) {
 }
 
 $('list').onclick = function (e) {
-  var a = e.target.closest('a.item'); if (!a) return; e.preventDefault();
+  var a = e.target.closest('a.item'); if (!a) return;
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // Ctrl/Cmd/Shift-click: để trình duyệt mở tab mới
+  e.preventDefault();
   openDetail(a.dataset.id);
 };
 
@@ -649,6 +652,7 @@ $('refBtn').onclick = function () { refresh(false); if (tab === 'gaps') loadGaps
 
 $('ver').textContent = 'v' + APP_VERSION;
 if (history.state && history.state.job) history.replaceState(null, '');
+if (openId && !(history.state && history.state.job)) { goBack.direct = true; history.replaceState({ job: openId }, '', '#job=' + openId); }   // mở thẳng link job (tab mới): nút Danh sách về danh sách tại chỗ
 render(); refresh(true); if (tab === 'gaps') ensureTab('gaps');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();   // xin trình duyệt không tự xoá dữ liệu đăng nhập
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
