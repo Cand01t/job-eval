@@ -561,6 +561,11 @@ function submit(link, jd, hint) {
   var b = $('goBtn'); b.disabled = true; b.textContent = 'Đang đọc JD...';
   api('enqueue', link, jd || '', hint ? { title: hint.title, company: hint.company } : null).then(function (it) {
     $('link').value = ''; $('jd').value = ''; $('jdBox').open = false;
+    if (it.already && /^(Xong|Lỗi)$/.test(it.status)) {   // link đã chấm: hỏi có quét lại JD không
+      items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render();
+      if (confirm('"' + (it.title || 'Job này') + '" đã ' + (it.status === 'Lỗi' ? 'có (lỗi lần trước)' : 'chấm rồi') + '.\n\nQuét lại nội dung JD? Nếu JD đã đổi, app chấm lại theo JD mới (tốn 1 lượt Claude). JD không đổi thì không làm gì.')) refetch([it.id]);
+      return;
+    }
     toast(it.status === 'Loại' && !it.duplicate && !it.already ? 'Đã loại, không chấm: ' + it.error : it.duplicate ? 'Bị từ chối: job này đang chờ chấm' : it.already ? (it.status === 'Lỗi' ? 'Bị từ chối: job này đã có (lỗi lần trước), mở job và bấm Thử lại' : 'Bị từ chối: job này đã chấm rồi') : it.fire && !it.fire.ok ? 'Đã xếp hàng, nhưng ' + it.fire.error : 'Đã xếp hàng, Claude đang bắt đầu chấm: ' + (it.title || 'job mới'));
     items = [it].concat(items.filter(function (x) { return x.id !== it.id; })); render(); refresh(true);
   }).catch(function (e) {
@@ -595,11 +600,33 @@ function submitMany(jobs) {
       var j = jobs.filter(function (y) { return y.url === x.url; })[0];
       return (j ? j.line : x.url) + '\n   → ' + x.error;
     }).join('\n');
-    $('batchNote').textContent = (dup.length ? 'Bị từ chối vì đã có: ' + dup.map(function (x) { return x.title || x.url; }).join('; ') + '. ' : '') +
-      (bad.length ? 'Job lỗi: gửi lại từng link một kèm JD dán tay ở ô bên dưới.' : '');
+    var redo = dup.filter(function (x) { return x.already && /^(Xong|Lỗi)$/.test(x.status) && x.id; });
+    $('batchNote').innerHTML = esc((dup.length ? 'Bị từ chối vì đã có: ' + dup.map(function (x) { return x.title || x.url; }).join('; ') + '. ' : '') +
+      (bad.length ? 'Job lỗi: gửi lại từng link một kèm JD dán tay ở ô bên dưới.' : '')) +
+      (redo.length ? ' <button type="button" class="linkbtn" id="redoJD">Quét lại JD ' + redo.length + ' job đã chấm</button>' : '');
+    if (redo.length) $('redoJD').onclick = function () { this.remove(); refetch(redo.map(function (x) { return x.id; })); };
     refresh(true);
   }).catch(function (e) { toast(e.message); })
     .then(function () { b.disabled = false; b.textContent = 'Xếp hàng chấm CV'; });
+}
+
+/* Quét lại JD cho các job đã chấm (gửi lại link). Gọi lần lượt, cách nhau vài giây để LinkedIn không chặn */
+function refetch(ids) {
+  var n = { changed: 0, same: 0, err: [] }, i = 0;
+  toast('Đang quét lại JD' + (ids.length > 1 ? ' ' + ids.length + ' job' : '') + '...');
+  (function next() {
+    if (i >= ids.length) {
+      var m = [];
+      if (n.changed) m.push(n.changed + ' job JD đã đổi, đang chấm lại');
+      if (n.same) m.push(n.same + ' job JD không đổi, giữ nguyên');
+      if (n.err.length) m.push(n.err.length + ' job lỗi: ' + n.err[0]);
+      toast(ids.length === 1 ? (n.changed ? 'JD đã đổi, đang chấm lại theo JD mới' : n.same ? 'JD không đổi, giữ nguyên kết quả cũ' : n.err[0]) : m.join('; '));
+      return refresh(true);
+    }
+    api('refetchJD', ids[i++]).then(function (r) { if (r.changed) n.changed++; else n.same++; })
+      .catch(function (e) { n.err.push(e.message); })
+      .then(function () { setTimeout(next, i < ids.length ? 4000 : 0); });
+  })();
 }
 
 $('goBtn').onclick = function () {
