@@ -261,6 +261,10 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
 function pill(x) {
+  if (isHidden(x)) {   // job đã ẩn: tách rõ đã apply (bị từ chối sau khi apply) và chưa apply (Không apply / Bị loại)
+    var ap = disp(x) === 'Đã bị từ chối';
+    return '<span class="pill ' + (ap ? (STAGE_CLS['Đã apply'] || 'ok') : 'wait') + '" title="' + esc(disp(x)) + '">' + (ap ? 'Đã apply' : 'Chưa apply') + '</span>';
+  }
   var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? (x.revision && x.revision.rescore ? 'Đang chấm lại' : 'Đang sửa') : disp(x);
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
 }
@@ -289,7 +293,7 @@ function render() {
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + (isHidden(x) ? ' · ' + esc(disp(x)) : '') + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' && !isHidden(x) ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
   if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
