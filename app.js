@@ -290,6 +290,11 @@ function render() {
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
+    if (score) {   // điểm tăng so với bản đầu (v nhỏ nhất); không tăng hoặc giảm thì không ghi
+      var vs0 = (x.versions || []).filter(function (y) { return y.overall !== '' && y.overall != null; }).sort(function (a, b) { return (+a.v || 1) - (+b.v || 1); })[0];
+      var gain = vs0 ? Math.round((+x.overall - +vs0.overall) * 10) / 10 : 0;
+      if (gain > 0) score = '<span class="scrow"><span class="gain">+' + gain.toFixed(1) + '</span>' + score + '</span>';
+    }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
