@@ -381,7 +381,7 @@ function wireTop(x) {
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
-  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Số nhân sự quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
+  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
        '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
