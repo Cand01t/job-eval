@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.25.6'; // build 68
+var APP_VERSION = '1.26.0'; // build 69
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -143,16 +143,48 @@ h3{font:600 15px var(--sans);text-transform:none;letter-spacing:0;color:var(--in
 details.bsec{padding:0}details.bsec>summary{padding:20px 18px;font-weight:600}.bitems{padding:0 18px 16px}
 .pop .popbox{border-radius:20px;padding:22px 18px}
 .job h2{font:600 17px/1.25 var(--sans)}
+/* 1.26.0: giao diện kiểu Ăn Zì cho Hireme (màu cam/nâu của Hireme, giữ spacing + font hiện tại) */
+header{position:static;display:block;background:var(--acc);color:var(--accInk);padding:12px 16px 18px}
+header .top{display:flex;align-items:center;justify-content:space-between;max-width:480px;margin:0 auto}
+header h1{color:var(--accInk)!important}
+header #refBtn{border:0;background:rgba(59,29,15,.12);color:var(--accInk);font-weight:600}
+header .addbox{max-width:480px;margin:12px auto 0}
+header .addbox label{color:var(--accInk);opacity:.85}
+header .addbox textarea{background:#fff;color:#2a160b;border:0}
+header .addbox details summary{color:var(--accInk);opacity:.85}
+header .addbox .btn{background:var(--accInk);color:#fff;margin-top:10px}
+header .addbox .note{color:var(--accInk)}
+@media (prefers-color-scheme:dark){header{background:var(--acc)}header h1{color:var(--accInk)!important}}
+/* Bỏ khung box: nội dung nằm phẳng trên nền, chia bằng đường kẻ */
+.card{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:22px 0!important;margin:0!important;border-top:1px solid var(--line)!important}
+#home .card:first-child,#home>.card,#detail>.card:first-child,#detail .job{border-top:0!important}
+main{padding-top:0}
+/* Nút sắp xếp kiểu thẻ lọc Ăn Zì: viền vuông bo 9px, chọn thì nền nhạt + viền màu chính */
+.sortbar button{border-radius:9px!important;padding:7px 12px!important;font-size:13px!important;color:var(--ink)!important;background:var(--card)!important;border:1px solid var(--line)!important}
+.sortbar button.on{background:var(--teal2)!important;border-color:var(--acc)!important;color:var(--ink)!important;font-weight:600!important}
+.sortbar .tgl::before{display:none}
+/* Nút phụ: viền mảnh, nền trắng, bo 12px */
+.btn.sec,.acts>.btn:not(:first-child){background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important}
+/* Thanh tab dưới kiểu Ăn Zì: liền mép, kẻ trên, tab đang chọn có vạch màu phía trên */
+.tabbar{left:0!important;right:0!important;bottom:0!important;transform:none!important;width:auto!important;max-width:none!important;border-radius:0!important;border:0!important;border-top:1px solid var(--line)!important;background:var(--card)!important;box-shadow:none!important;padding:0 0 env(safe-area-inset-bottom)!important;display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:0!important}
+.tabbar button{max-width:none!important;justify-content:center;height:62px;border-top:3px solid transparent!important;border-radius:0!important;background:none!important;color:var(--mute)!important;font-weight:600}
+.tabbar button.on{color:var(--ink)!important;border-top-color:var(--acc)!important}
+.tabbar button i{background:none!important;width:auto!important;height:auto!important}
+.tabbar button.on svg{stroke:var(--acc)!important}
+details.bsec{padding:0!important}details.bsec>summary{padding:16px 0!important}.bitems{padding:0 0 14px!important}
+body:has(#home.hide) header .addbox{display:none}
+body:has(#home.hide) header{padding-bottom:14px}
+.acts>.btn:first-child{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--accInk)!important}
+
+header h1{font:italic 800 17px/1.1 var(--sans)!important;letter-spacing:-.01em}
 #toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;z-index:30}
 #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
 <div id="gGate"><h2>Hireme</h2><p>Đăng nhập bằng Gmail để dùng app</p><div id="gBtn"></div></div>
-<header><h1>Hireme</h1><button id="refBtn" type="button">Làm mới</button></header>
-<main>
-  <div id="home">
-    <section class="card">
+<header><div class="top"><h1>Hireme</h1><button id="refBtn" type="button">Làm mới</button></div>
+  <div class="addbox">
       <label for="link">Link job (LinkedIn hoặc trang tuyển dụng), dán được nhiều job, mỗi dòng một job</label>
       <textarea id="link" rows="3" placeholder="https://www.linkedin.com/jobs/view/...
 1. Tên job, Công ty: https://...
@@ -162,7 +194,10 @@ details.bsec{padding:0}details.bsec>summary{padding:20px 18px;font-weight:600}.b
         <textarea id="jd" rows="7" placeholder="Dán toàn bộ mô tả công việc..." style="margin-top:8px"></textarea>
       </details>
       <button id="goBtn" class="btn" type="button">Xếp hàng chấm CV</button>
-    </section>
+  </div>
+</header>
+<main>
+  <div id="home">
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
       <p id="qNote" class="note"></p>
