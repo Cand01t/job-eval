@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.27.4'; // build 75
+var APP_VERSION = '1.28.0'; // build 76
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -202,7 +202,7 @@ header h1{font:italic 800 17px/1.1 var(--sans)!important;letter-spacing:-.01em}
     <section class="card">
       <div class="hd"><h3>Hàng đợi &amp; kết quả</h3><span id="syncPill" class="hide">đang tải…</span></div>
       <p id="qNote" class="note"></p>
-      <div class="sortbar" id="sortBar"><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button><button type="button" id="onlyNewBtn" class="tgl" aria-pressed="false">Chưa apply</button></div>
+      <div class="sortbar" id="sortBar"><button type="button" data-s="new">Mới nhất</button><button type="button" data-s="score">Điểm cao nhất</button><button type="button" id="onlyNewBtn" class="tgl">Tất cả</button></div>
       <div id="list"></div>
     </section>
   </div>

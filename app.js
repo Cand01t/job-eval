@@ -12,9 +12,12 @@ var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wai
 var HIDDEN = ['Không apply', 'Đã bị từ chối', 'Bị loại'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
 var sortBy = (function () { try { return localStorage.getItem('sortBy') || 'new'; } catch (e) { return 'new'; } })();
-var onlyNew = (function () { try { return localStorage.getItem('onlyNew') === '1'; } catch (e) { return false; } })();   // chỉ hiện job chưa apply
+var APPLY_F = ['all', 'chua', 'da'], APPLY_L = { all: 'Tất cả', chua: 'Chưa apply', da: 'Đã apply' };   // lọc theo apply: 3 nấc, bấm để chuyển
+var applyF = (function () { try { var v = localStorage.getItem('applyF') || (localStorage.getItem('onlyNew') === '1' ? 'chua' : 'all'); return APPLY_L[v] ? v : 'all'; } catch (e) { return 'all'; } })();
+var JUNIOR_MAX = 4;   // JD đòi từ 4 năm kinh nghiệm trở xuống → cờ vàng
+function junior(x) { return x.yearsReq > 0 && x.yearsReq <= JUNIOR_MAX; }
 $('sortBar').onclick = function (e) {
-  if (e.target.id === 'onlyNewBtn') { onlyNew = !onlyNew; try { localStorage.setItem('onlyNew', onlyNew ? '1' : ''); } catch (er) {} render(); return; }
+  if (e.target.id === 'onlyNewBtn') { applyF = APPLY_F[(APPLY_F.indexOf(applyF) + 1) % 3]; try { localStorage.setItem('applyF', applyF); } catch (er) {} render(); return; }
   var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
   sortBy = s; try { localStorage.setItem('sortBy', s); } catch (er) {} render();
 };
@@ -292,14 +295,14 @@ function render() {
   $('gaps').classList.add('hide'); $('rescoreBox').classList.remove('hide');
   $('home').classList.remove('hide');
   $('stopBtn').classList.toggle('hide', !pending());
-  var shown = items.filter(function (x) { return (showHidden || !isHidden(x)) && (!onlyNew || !applied(x)); });
+  var shown = items.filter(function (x) { return (showHidden || !isHidden(x)) && (applyF === 'all' || (applyF === 'da') === applied(x)); });
   if (sortBy === 'score') {
     // Đã có điểm: cao → thấp; job đang chờ/chấm xếp sau; còn lại (lỗi, bị loại...) cuối cùng
     var rank = function (x) { return x.status === 'Xong' && x.overall !== '' ? 0 : /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status) ? 1 : 2; };
     shown = shown.slice().sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 0 ? Number(b.overall) - Number(a.overall) : 0); });
   }
   [].forEach.call($('sortBar').querySelectorAll('button[data-s]'), function (b) { b.classList.toggle('on', b.getAttribute('data-s') === sortBy); });
-  $('onlyNewBtn').classList.toggle('on', onlyNew); $('onlyNewBtn').setAttribute('aria-pressed', onlyNew ? 'true' : 'false');
+  $('onlyNewBtn').classList.toggle('on', applyF !== 'all'); $('onlyNewBtn').textContent = APPLY_L[applyF];
   var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
@@ -309,7 +312,7 @@ function render() {
       if (gain > 0) score = '<span class="scrow"><span class="gain">+' + gain.toFixed(1) + '</span>' + score + '</span>';
     }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD chỉ đòi ' + x.yearsReq + ' năm kinh nghiệm">Yêu cầu ' + x.yearsReq + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
   if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
@@ -425,6 +428,7 @@ function renderDetail(x) {
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
+    if (junior(x)) h += '<div class="notice" style="color:var(--warn)"><b>Yêu cầu ít năm kinh nghiệm</b><ul class="sug"><li>JD chỉ đòi từ ' + x.yearsReq + ' năm kinh nghiệm, anh đã có khoảng 10 năm.</li></ul></div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
