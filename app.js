@@ -240,6 +240,8 @@ function coverBusy() { return items.some(function (x) { return x.cover && /^(Ch�
 function pending() { return items.some(function (x) { return /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
 /* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
 var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
+// Nháp của một job luôn có đủ a (trả lời gap) và note, kể cả khi mới chỉ có nháp link JD
+function draftOf(id) { var o = drafts[id] = drafts[id] || {}; if (!o.a) o.a = {}; if (o.note == null) o.note = ''; return o; }
 function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
 
 function refresh(quiet) {
@@ -426,7 +428,7 @@ function renderDetail(x) {
     h += versionsCard(x, r);
     var gaps = r.residual_gaps || [];
     h += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>' + (gaps.length ? '' : '<p class="note">Không còn gap quan trọng.</p>');
-    var dr = drafts[x.id] || { a: {}, note: '' }, lock = x.revising ? ' disabled' : '';
+    var dr = draftOf(x.id), lock = x.revising ? ' disabled' : '';
     gaps.forEach(function (g, i) {
       h += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div><div>' + esc(g.close) + '</div>' +
            (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') +
@@ -453,7 +455,7 @@ function renderDetail(x) {
   var nb = $('newJdBox');
   if (nb) {
     nb.ontoggle = function () { newJdOpen = nb.open ? x.id : null; };
-    $('newJdUrl').oninput = function () { (drafts[x.id] = drafts[x.id] || {}).newJd = this.value; saveDrafts(); };
+    $('newJdUrl').oninput = function () { draftOf(x.id).newJd = this.value; saveDrafts(); };
     $('newJdBtn').onclick = function () {
       var u = $('newJdUrl').value.trim(), btn = this;
       if (!/^https?:\/\/\S+$/.test(u)) { toast('Dán link bắt đầu bằng http'); return; }
@@ -471,11 +473,11 @@ function renderDetail(x) {
     b.onclick = function () { pickStage(x, b.getAttribute('data-st'), b); };
   });
   Array.prototype.forEach.call(d.querySelectorAll('textarea.ans'), function (t) {
-    t.oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); };
+    t.oninput = function () { var o = draftOf(x.id); o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); };
   });
-  if ($('revNote')) $('revNote').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.note = this.value; saveDrafts(); };
+  if ($('revNote')) $('revNote').oninput = function () { var o = draftOf(x.id); o.note = this.value; saveDrafts(); };
   if ($('revBtn')) $('revBtn').onclick = function () { sendRevision(x, this); };
-  if ($('fixJd')) $('fixJd').oninput = function () { var o = drafts[x.id] = drafts[x.id] || { a: {}, note: '' }; o.jd = this.value; saveDrafts(); };
+  if ($('fixJd')) $('fixJd').oninput = function () { var o = draftOf(x.id); o.jd = this.value; saveDrafts(); };
   if ($('fixJdBtn')) $('fixJdBtn').onclick = function () {
     var t = $('fixJd').value.trim();
     var isLink = t.length < 600 && /https?:\/\/\S+/.test(t), b = this;
@@ -538,7 +540,7 @@ var verOpen = {};
 document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('oldvers')) verOpen[d.getAttribute('data-id')] = d.open; }, true);
 
 function sendRevision(x, btn) {
-  var gaps = (x.result || {}).residual_gaps || [], dr = drafts[x.id] || { a: {}, note: '' };
+  var gaps = (x.result || {}).residual_gaps || [], dr = draftOf(x.id);
   var answers = gaps.map(function (g, i) { return { requirement: g.requirement, question: g.question, answer: (dr.a[i] || '').trim() }; })
                     .filter(function (a) { return a.answer; });
   var note = (dr.note || '').trim();
