@@ -444,8 +444,27 @@ function renderDetail(x) {
     if ((r.keywords || []).length) h += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
     h += '</div>';
   }
+  if (/^(Xong|Lỗi)$/.test(x.status)) h += '<div class="card"><details id="newJdBox"' + (newJdOpen === x.id ? ' open' : '') + '><summary>Cập nhật JD từ link mới</summary>' +
+    '<p class="note">Dán link tin tuyển dụng mới của job này (LinkedIn hoặc trang tuyển dụng). App đọc JD từ link: JD đổi thì lưu link mới và chấm lại theo JD mới (1 lượt Claude); JD không đổi thì chỉ cập nhật link.</p>' +
+    '<input id="newJdUrl" type="url" inputmode="url" placeholder="https://..." value="' + esc((drafts[x.id] || {}).newJd || '') + '">' +
+    '<button class="btn sec" type="button" id="newJdBtn" style="margin-top:10px">Đọc JD mới</button></details></div>';
   if (x.status !== 'Đang chấm') h += '<div class="card"><a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a></div>';
   d.innerHTML = h;
+  var nb = $('newJdBox');
+  if (nb) {
+    nb.ontoggle = function () { newJdOpen = nb.open ? x.id : null; };
+    $('newJdUrl').oninput = function () { (drafts[x.id] = drafts[x.id] || {}).newJd = this.value; saveDrafts(); };
+    $('newJdBtn').onclick = function () {
+      var u = $('newJdUrl').value.trim(), btn = this;
+      if (!/^https?:\/\/\S+$/.test(u)) { toast('Dán link bắt đầu bằng http'); return; }
+      btn.disabled = true; btn.textContent = 'Đang đọc JD...';
+      api('refetchJD', x.id, u).then(function (r) {
+        delete (drafts[x.id] || {}).newJd; saveDrafts(); newJdOpen = null;
+        toast(r.changed ? 'JD đã đổi: đã lưu link mới, đang chấm lại theo JD mới' : 'JD không đổi, đã cập nhật link mới');
+        refresh(true);
+      }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Đọc JD mới'; });
+    };
+  }
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
   Array.prototype.forEach.call(d.querySelectorAll('.chip[data-st]'), function (b) {
@@ -546,6 +565,7 @@ function pickStage(x, s, btn) {
 }
 
 /* Nút Back của điện thoại: trang chi tiết là 1 bước trong lịch sử, Back quay về danh sách thay vì thoát app */
+var newJdOpen = null;
 function openDetail(id) { openId = id; history.pushState({ job: id }, '', '#job=' + id); render(); window.scrollTo(0, 0); }
 function goBack() { if (history.state && history.state.job && history.length > 1 && !goBack.direct) history.back(); else { openId = null; goBack.direct = false; history.replaceState(null, '', location.pathname + location.search); render(); } }
 window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || hashJob() || null; render(); window.scrollTo(0, 0); });
