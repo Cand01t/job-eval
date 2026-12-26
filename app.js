@@ -272,7 +272,12 @@ function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('
 
 function pill(x) {
   var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? (x.revision && x.revision.rescore ? 'Đang chấm lại' : 'Đang sửa') : disp(x);
-  return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(label) + '</span>';
+  var txt = label;
+  if (label === 'Đã apply' && x.applied) {   // "Đã apply 25/12" (năm khác năm nay thì ghi cả năm)
+    var m = String(x.applied).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) txt += ' ' + ('0' + m[3]).slice(-2) + '/' + ('0' + m[2]).slice(-2) + (+m[1] !== new Date().getFullYear() ? '/' + m[1] : '');
+  }
+  return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(txt) + '</span>';
 }
 
 function render() {
@@ -398,7 +403,7 @@ function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
-       '<p style="margin-top:6px">' + pill(x) + (x.applied ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
+       '<p style="margin-top:6px">' + pill(x) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
     var cur = disp(x);
