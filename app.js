@@ -239,7 +239,7 @@ function isHidden(x) { return HIDDEN.indexOf(disp(x)) >= 0; }
 
 try { items = JSON.parse(localStorage.getItem('queue') || '[]'); } catch (e) { items = []; }
 
-function coverBusy() { return items.some(function (x) { return x.cover && /^(Chờ|Đang viết)$/.test(x.cover.status); }); }
+function coverBusy() { return items.some(function (x) { return (x.cover && /^(Chờ|Đang viết)$/.test(x.cover.status)) || (x.apply && /^(Chờ|Đang tìm)$/.test(x.apply.status)); }); }   // cả việc tìm link apply
 function pending() { return items.some(function (x) { return /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status); }); }
 /* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
 var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
@@ -349,15 +349,26 @@ function tick() {
 /* Đầu trang job: mở trang ứng tuyển + cover letter (Claude viết từ JD + CV mới nhất, qua /humanizer) */
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
-  var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
+  var ap = x.apply || null, apUrl = ap && ap.status === 'Xong' && ap.url ? ap.url : x.link, isLi = /linkedin\.com\/jobs\/view\//.test(x.link || ''), apBusy = ap && /^(Chờ|Đang tìm)$/.test(ap.status);
+  var h = '<div class="acts">' + (/^https?:\/\//.test(apUrl || '') ? '<a class="btn sec" href="' + esc(apUrl) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
     '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
-    (x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
+    (x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') +
+    (isLi ? '<button class="btn sec" type="button" id="findApplyBtn"' + (apBusy ? ' disabled' : '') + '>' + (apBusy ? 'Đang tìm link apply...' : ap ? 'Tìm lại link apply' : 'Tìm link apply') + '</button>' : '') + '</div>';
+  if (isLi && ap) h += '<p class="note">' + applyNote(ap, x.link) + '</p>';
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
   if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
   if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(c.at) : '') + ')</small></summary>' +
     '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button></details>';
   return h;
+}
+function applyNote(ap, li) {
+  var host = function (u) { return esc(String(u || '').split('/')[2] || u); };
+  if (/^(Chờ|Đang tìm)$/.test(ap.status)) return 'Job dùng Easy Apply hoặc LinkedIn không cho đọc. Claude đang tìm vị trí này trên website tuyển dụng của công ty, thường mất vài phút.';
+  if (ap.status === 'Xong' && ap.src === 'linkedin') return 'Trang ứng tuyển: <b>' + host(ap.url) + '</b> (nút apply trên LinkedIn dẫn tới đây).';
+  if (ap.status === 'Xong') return 'Trang ứng tuyển: <b>' + host(ap.url) + '</b>, Claude tìm trên web' + (ap.note ? ': ' + esc(ap.note) : '') + '. Mở ra kiểm tra lại cho chắc đúng vị trí.';
+  if (ap.status === 'Không thấy') return 'Không tìm thấy vị trí này trên website công ty' + (ap.note ? ' (' + esc(ap.note) + ')' : '') + '. Apply bằng Easy Apply trên <a href="' + esc(li) + '" target="_blank" rel="noopener">LinkedIn</a>.';
+  return 'Chưa tìm được link apply: ' + esc(ap.note || 'lỗi');
 }
 var coverOpen = {};
 document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('cover')) coverOpen[d.getAttribute('data-id')] = d.open; }, true);
@@ -378,6 +389,15 @@ function wireTop(x) {
       toast(r.fire && !r.fire.ok ? 'Đã xếp hàng, nhưng ' + r.fire.error : 'Claude đang viết cover letter');
       render(); clearTimeout(pollTimer); pollTimer = setTimeout(function () { refresh(true); }, 60000);
     }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Viết cover letter'; });
+  };
+  var fb = $('findApplyBtn');
+  if (fb) fb.onclick = function () {
+    fb.disabled = true; fb.textContent = 'Đang đọc LinkedIn...';
+    api('findApply', x.id).then(function (r) {
+      var ap = r.apply || {};
+      toast(ap.status === 'Xong' ? 'Đã có link apply: ' + (String(ap.url).split('/')[2] || '') : r.fire && !r.fire.ok ? 'Job Easy Apply: đã xếp tìm trên web công ty, app tự gọi Claude sau ít phút' : 'Job Easy Apply: Claude đang tìm trên website công ty');
+      refresh(true);
+    }).catch(function (e) { toast(e.message); render(); });
   };
   var rb = $('rescoreOneBtn');
   if (rb) rb.onclick = function () {
