@@ -14,7 +14,7 @@ function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang ch
 var sortBy = (function () { try { return localStorage.getItem('sortBy') || 'new'; } catch (e) { return 'new'; } })();
 var APPLY_F = ['all', 'chua', 'da'], APPLY_L = { all: 'Tất cả', chua: 'Chưa apply', da: 'Đã apply' };   // lọc theo apply: 3 nấc, bấm để chuyển
 var applyF = (function () { try { var v = localStorage.getItem('applyF') || (localStorage.getItem('onlyNew') === '1' ? 'chua' : 'all'); return APPLY_L[v] ? v : 'all'; } catch (e) { return 'all'; } })();
-var JUNIOR_MAX = 4;   // JD đòi từ 4 năm kinh nghiệm trở xuống → cờ vàng
+var JUNIOR_MAX = 4;   // JD đòi trung bình ≤4 năm kinh nghiệm (vd. 2–6 năm = 4) → cờ vàng
 function junior(x) { return x.yearsReq > 0 && x.yearsReq <= JUNIOR_MAX; }
 $('sortBar').onclick = function (e) {
   if (e.target.id === 'onlyNewBtn') { applyF = APPLY_F[(APPLY_F.indexOf(applyF) + 1) % 3]; try { localStorage.setItem('applyF', applyF); } catch (er) {} render(); return; }
@@ -312,7 +312,7 @@ function render() {
       if (gain > 0) score = '<span class="scrow"><span class="gain">+' + gain.toFixed(1) + '</span>' + score + '</span>';
     }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD chỉ đòi ' + x.yearsReq + ' năm kinh nghiệm">Yêu cầu ' + x.yearsReq + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm">Yêu cầu ' + esc(x.yearsTxt) + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
   if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
@@ -428,7 +428,7 @@ function renderDetail(x) {
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
-    if (junior(x)) h += '<div class="notice" style="color:var(--warn)"><b>Yêu cầu ít năm kinh nghiệm</b><ul class="sug"><li>JD chỉ đòi từ ' + x.yearsReq + ' năm kinh nghiệm, anh đã có khoảng 10 năm.</li></ul></div>';
+    if (junior(x)) h += '<div class="notice" style="color:var(--warn)"><b>Yêu cầu ít năm kinh nghiệm</b><ul class="sug"><li>JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm, anh đã có khoảng 10 năm.</li></ul></div>';
     h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
     var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
