@@ -241,7 +241,13 @@ function pending() { return items.some(function (x) { return /^(Chờ|Chờ JD|�
 /* Nháp câu trả lời gap / yêu cầu sửa: giữ lại khi app tự làm mới hoặc đóng app */
 var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}'); } catch (e) {}
 // Nháp của một job luôn có đủ a (trả lời gap) và note, kể cả khi mới chỉ có nháp link JD
-function draftOf(id) { var o = drafts[id] = drafts[id] || {}; if (!o.a) o.a = {}; if (o.note == null) o.note = ''; return o; }
+function draftOf(id) {
+  var o = drafts[id] = drafts[id] || {}, x = items.filter(function (y) { return y.id === id; })[0], nv = x ? (x.versions || []).length : 0;
+  // Nháp trả lời gap gắn với bản CV lúc gõ: CV đã có bản mới (sửa xong, kể cả gửi từ máy khác) thì bỏ nháp cũ, vì gap đã đổi
+  if (o.v != null && nv > o.v) { o.a = {}; o.note = ''; }
+  o.v = nv;
+  if (!o.a) o.a = {}; if (o.note == null) o.note = ''; return o;
+}
 function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
 
 function refresh(quiet) {
