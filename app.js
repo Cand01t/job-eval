@@ -51,7 +51,7 @@ function qSig() { return items.map(function (x) { return x.id + '|' + x.status +
 var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [] }; })(), gapTimer = null;
 function ensureTab(t) {
   if (t === 'gaps' && (!gapState.loaded || gapPending())) loadGaps();
-  if (t === 'bank' && (!bankState.loaded || bankState.sig !== qSig())) loadBank();
+  if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
   else if (t === 'bank' && (bankState.edits || []).length) loadKhoEdits();
 }
 $('tabs').onclick = function (e) {
