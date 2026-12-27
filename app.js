@@ -41,14 +41,16 @@ $('stopBtn').onclick = function () {
     refresh(true);
   }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
 };
-/* ================= Tab "Thống kê gap" ================= */
+/* ================= Tab "Thống kê" (nhu cầu JD + gap) ================= */
 var tab = (function () { try { return localStorage.getItem('tab') || 'queue'; } catch (e) { return 'queue'; } })();
 /* Bộ nhớ đệm: mở tab là hiện ngay bản đã lưu; chỉ tải lại khi dữ liệu có thể đã đổi */
 function readCache(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 function saveCache(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 // Dấu vân tay hàng đợi: đổi khi có job mới, job chấm xong / chấm lại / sửa xong
 function qSig() { return items.map(function (x) { return x.id + '|' + x.status + '|' + x.overall + '|' + (x.versions || []).length; }).join(';'); }
-var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [] }; })(), gapTimer = null;
+var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [], demand: c.demand || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [], demand: [] }; })(), gapTimer = null;
+// Tab Thống kê có 2 tab nhỏ: "Nhu cầu JD" (JD hay đòi gì) và "Gap" (còn thiếu gì); bộ lọc nhu cầu: tất cả / điểm ≥ 7 / đã apply
+var statSub = (function () { try { return localStorage.getItem('statSub') || 'demand'; } catch (e) { return 'demand'; } })(), demFilter = 'all', demOpen = {};
 function ensureTab(t) {
   if (t === 'gaps' && (!gapState.loaded || gapPending())) loadGaps();
   if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
@@ -65,21 +67,50 @@ $('tabs').onclick = function (e) {
 function gapPending() { return /^(Chờ|Đang làm)$/.test(gapState.status); }
 function loadGaps() {
   if (gapState.loading) return; gapState.loading = true;
-  api('getGapStats').then(function (g) { gapState = { loaded: true, loading: false, status: g.status, updated: g.updated, groups: g.groups || [] }; saveCache('gapCache', { status: g.status, updated: g.updated, groups: g.groups || [] }); if (tab === 'gaps' && !openId) render(); })
+  api('getGapStats').then(function (g) { gapState = { loaded: true, loading: false, status: g.status, updated: g.updated, groups: g.groups || [], demand: g.demand || [] }; saveCache('gapCache', { status: g.status, updated: g.updated, groups: g.groups || [], demand: g.demand || [] }); if (tab === 'gaps' && !openId) render(); })
     .catch(function (e) { gapState.loading = false; toast(e.message); });
   clearTimeout(gapTimer);
   gapTimer = setTimeout(function () { if (tab === 'gaps' && gapPending()) loadGaps(); }, 20000);
 }
+var APPLIED_RE = /^(Đã apply|Đã phỏng vấn|Đã bị từ chối|Đã nhận offer|Từ chối offer)$/;
+function demandHtml(g) {
+  if (!g.loaded) return '<p class="note">Đang tải…</p>';
+  var keep = function (j) { return demFilter === 'top' ? Number(j.overall) >= 7 : demFilter === 'applied' ? APPLIED_RE.test(j.stage || '') : true; };
+  var pool = {}; (g.demand || []).forEach(function (d) { d.jobs.forEach(function (j) { if (keep(j)) pool[j.id] = 1; }); });
+  var total = Object.keys(pool).length, val = { ok: 1, half: 0.5 };
+  var rows = (g.demand || []).map(function (d) {
+    var js = d.jobs.filter(keep), req = js.filter(function (j) { return j.req; }).length;
+    var cov = js.length ? js.reduce(function (n, j) { return n + (val[j.match] || 0); }, 0) / js.length : 0;
+    return { d: d, js: js, req: req, cov: cov };
+  }).filter(function (x) { return x.js.length >= 2; }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
+  var h = '<div class="dfil">' + [['all', 'Tất cả job'], ['top', 'Điểm ≥ 7'], ['applied', 'Đã apply']].map(function (f) { return '<button type="button" data-df="' + f[0] + '" class="' + (demFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+  if (!(g.demand || []).length) return h + '<p class="note">' + (g.updated ? 'Chưa có thống kê nhu cầu. Bấm "Cập nhật thống kê".' : 'Bấm "Cập nhật thống kê" để Claude gom yêu cầu của các JD.') + '</p>';
+  if (!rows.length) return h + '<p class="note">Chưa đủ job trong bộ lọc này (cần ít nhất 2 job cùng một yêu cầu).</p>';
+  h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + total + ' job · xếp theo số job ghi là bắt buộc / việc chính. Chạm để xem job nào đòi và JD viết thế nào.</p>';
+  rows.forEach(function (x) {
+    var lv = x.cov >= 0.75 ? ['Mạnh', 'dg'] : x.cov >= 0.35 ? ['Yếu', 'dy'] : ['Chưa có', 'dr'], open = demOpen[x.d.id];
+    h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + lv[1] + '">' + lv[0] + '</span></div>' +
+      '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + total + ' job · ' + x.req + ' bắt buộc</small>';
+    if (open) h += ((x.d.examples || []).length ? '<ul class="gex">' + x.d.examples.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
+      '<div class="djobs">' + x.js.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + (j.req ? ' · bắt buộc' : '') + ' · ' + ({ ok: '✓', half: '½' }[j.match] || '✗') + '</button>'; }).join('') + '</div>';
+    h += '</div>';
+  });
+  h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = CV của anh khớp yêu cầu này tới đâu, tính trung bình trên các job trong bộ lọc (✓ khớp rõ, ½ một phần, ✗ chưa có).</p></section>';
+  return h;
+}
 function renderGaps() {
   var g = gapState, f = document.activeElement;
   if (f && f.tagName === 'TEXTAREA' && $('gaps').contains(f)) return;   // đang gõ thì không vẽ lại
-  var h = '<section class="card"><div class="hd"><h3>Gap còn tồn tại, gom theo nhóm</h3></div>' +
-    '<p class="note">Lấy từ phiên bản CV mới nhất của các job đang hiện. Bỏ qua gap không thể khai thêm (tiếng Trung, bằng y dược, kinh nghiệm ngân hàng...). Trả lời một lần cho cả nhóm: câu trả lời vào tab Bank mới để dùng cho mọi job sau này.</p>' +
+  var h = '<section class="card"><div class="hd"><h3>Thống kê</h3></div>' +
     '<p class="note">' + (g.updated ? 'Cập nhật lúc ' + esc(fd(g.updated)) : 'Chưa có thống kê') + (/^Lỗi/.test(g.status) ? ' · <span style="color:var(--bad)">' + esc(g.status) + '</span>' : '') + '</p>' +
-    '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang gom nhóm gap…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button></section>';
-  if (!g.loaded) h += '<p class="note">Đang tải…</p>';
+    '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang thống kê…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button>' +
+    '<div class="seg" role="tablist"><button type="button" data-sub="demand" class="' + (statSub === 'demand' ? 'on' : '') + '">Nhu cầu JD</button><button type="button" data-sub="gap" class="' + (statSub === 'gap' ? 'on' : '') + '">Gap</button></div></section>';
+  if (statSub === 'demand') h += demandHtml(g);
+  else h += '<p class="note" style="margin:0 4px 10px">Lấy từ phiên bản CV mới nhất của các job đang hiện. Bỏ qua gap không thể khai thêm (tiếng Trung, bằng y dược, kinh nghiệm ngân hàng...). Trả lời một lần cho cả nhóm: câu trả lời vào tab Bank mới để dùng cho mọi job sau này.</p>';
+  if (statSub !== 'gap') {}
+  else if (!g.loaded) h += '<p class="note">Đang tải…</p>';
   else if (!g.groups.length) h += '<p class="note">' + (g.updated ? 'Không còn nhóm gap nào khai thêm được.' : 'Bấm "Cập nhật thống kê" để Claude gom nhóm gap.') + '</p>';
-  g.groups.forEach(function (gr) {
+  (statSub === 'gap' ? g.groups : []).forEach(function (gr) {
     var d = drafts['gap_' + gr.id] || '', done = gr.answered;
     h += '<section class="card gcard"><div class="gh"><h3>' + esc(gr.title) + '</h3><span class="gcount">' + gr.jobs.length + ' job</span></div>' +
       '<div class="gjobs">' + gr.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + '</button>'; }).join('') + '</div>' +
@@ -91,9 +122,13 @@ function renderGaps() {
     h += '</section>';
   });
   var el = $('gaps'); el.innerHTML = h;
+  [].forEach.call(el.querySelectorAll('[data-sub]'), function (b) { b.onclick = function () { statSub = b.getAttribute('data-sub'); try { localStorage.setItem('statSub', statSub); } catch (er) {} renderGaps(); }; });
+  [].forEach.call(el.querySelectorAll('[data-df]'), function (b) { b.onclick = function () { demFilter = b.getAttribute('data-df'); renderGaps(); }; });
+  [].forEach.call(el.querySelectorAll('.drow'), function (b) { b.onclick = function () { var k = b.getAttribute('data-d'); demOpen[k] = !demOpen[k]; renderGaps(); }; });
+  [].forEach.call(el.querySelectorAll('.djobs button'), function (b) { b.onclick = function (e) { e.stopPropagation(); openDetail(b.getAttribute('data-job')); }; });
   $('gapRefresh').onclick = function () {
     var b = this; b.disabled = true; b.textContent = 'Đang gửi…';
-    api('requestGapStats').then(function (r) { toast('Claude đang gom ' + r.gaps + ' gap của ' + r.jobs + ' job' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); gapState.status = 'Chờ'; render(); setTimeout(loadGaps, 20000); })
+    api('requestGapStats').then(function (r) { toast('Claude đang thống kê nhu cầu ' + (r.demandJobs || 0) + ' job và gap ' + r.jobs + ' job' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); gapState.status = 'Chờ'; render(); setTimeout(loadGaps, 20000); })
       .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Cập nhật thống kê'; });
   };
   [].forEach.call(el.querySelectorAll('.gjobs button'), function (b) { b.onclick = function () { openDetail(b.getAttribute('data-job')); }; });
@@ -287,6 +322,7 @@ var lastView = null, enterT = null;
 function markEnter() {
   var v = openId ? 'job:' + openId : tab;
   if (v === lastView) return; lastView = v;
+  var fs = $('fitSheet'); if (fs) { fs.remove(); document.body.classList.remove('sheetopen'); }
   var b = document.body; b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter');
   clearTimeout(enterT); enterT = setTimeout(function () { b.classList.remove('enter'); }, 800);
 }
@@ -475,6 +511,7 @@ function renderDetail(x) {
     '<button class="btn sec" type="button" id="newJdBtn" style="margin-top:10px">Đọc JD mới</button></details></div>';
   if (x.status !== 'Đang chấm') h += '<div class="card"><a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a></div>';
   d.innerHTML = h;
+  var fo = $('fitOpen'); if (fo) { fo.onclick = openFit; fo.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFit(); } }; }
   var nb = $('newJdBox');
   if (nb) {
     nb.ontoggle = function () { newJdOpen = nb.open ? x.id : null; };
@@ -515,6 +552,14 @@ function renderDetail(x) {
 
 /* Bảng đối chiếu từng dòng JD ↔ CV mới nhất, mặc định thu gọn. Dữ liệu: result.fit_breakdown (Claude ghi khi chấm theo rubric) */
 var FIT_GROUPS = [['required', 'Yêu cầu (40% job fit)', 'Required'], ['duties', 'Trách nhiệm (độ phủ, trong Experience)', ''], ['other', 'Kinh nghiệm khác', ''], ['scope', 'Quy mô (30% job fit)', 'Scope']];
+var fitSheet = null;
+function openFit() {
+  if (!fitSheet || $('fitSheet')) return;
+  var sh = document.createElement('div'); sh.id = 'fitSheet'; sh.className = 'sheet fit';
+  sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>' + esc(fitSheet.title) + '</b><span class="note">' + fitSheet.sub + '</span></div><button class="btn sec" type="button" id="fitClose">Đóng</button></div>' + fitSheet.html;
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  $('fitClose').onclick = function () { sh.remove(); document.body.classList.remove('sheetopen'); };
+}
 function fitCard(x, r) {
   var fb = r.fit_breakdown; if (!fb) return '';
   var vs = x.versions || [], v = vs.length ? Math.max.apply(null, vs.map(function (y) { return +y.v || 1; })) : 1, mk = { ok: ['✓', 'm-ok'], half: ['½', 'm-half'], no: ['✗', 'm-no'] };
@@ -531,9 +576,11 @@ function fitCard(x, r) {
     });
   });
   var fit = x.fit !== '' && x.fit != null ? x.fit : Math.round(total);
-  return '<div class="card"><details class="fit"><summary><h3>Đối chiếu JD ↔ CV (v' + v + ')</h3><span class="tot">' + esc(fit) + '/100</span></summary><table>' + body + '</table>' +
+  // Chạm vào thì mở bảng đối chiếu thành popup toàn màn hình (thay vì trải ra trong trang)
+  fitSheet = { title: 'Đối chiếu JD ↔ CV (v' + v + ')', sub: esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : ''), html: '<table>' + body + '</table>' +
     '<div class="sum"><span>Job fit</span><span>' + esc(fit) + '/100 → ' + (fit / 10).toFixed(1) + '/10</span></div>' +
-    '<p class="note" style="margin-top:8px">✓ có bằng chứng rõ · ½ một phần / gián tiếp · ✗ chưa có. Số bên phải = điểm dòng đó góp vào job fit / tối đa của dòng.</p></details></div>';
+    '<p class="note" style="margin-top:8px">✓ có bằng chứng rõ · ½ một phần / gián tiếp · ✗ chưa có. Số bên phải = điểm dòng đó góp vào job fit / tối đa của dòng.</p>' };
+  return '<div class="card fitopen" id="fitOpen" role="button" tabindex="0"><h3>Đối chiếu JD ↔ CV (v' + v + ')</h3><span class="tot">' + esc(fit) + '/100</span></div>';
 }
 
 function versionsCard(x, r) {
