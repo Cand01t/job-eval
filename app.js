@@ -283,7 +283,16 @@ function pill(x) {
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(txt) + '</span>';
 }
 
+// Hiệu ứng vào trang như app Chi tiêu: chỉ chạy khi đổi tab / mở trang job, không chạy lại mỗi lần làm mới dữ liệu
+var lastView = null, enterT = null;
+function markEnter() {
+  var v = openId ? 'job:' + openId : tab;
+  if (v === lastView) return; lastView = v;
+  var b = document.body; b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter');
+  clearTimeout(enterT); enterT = setTimeout(function () { b.classList.remove('enter'); }, 800);
+}
 function render() {
+  markEnter();
   if (openId) { var it = items.filter(function (x) { return x.id === openId; })[0]; if (it) return renderDetail(it); if (itemsFresh) { openId = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (er) {} } }
   $('detail').classList.add('hide');
   [].forEach.call($('tabs').querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
