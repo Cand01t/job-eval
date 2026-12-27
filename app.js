@@ -75,7 +75,7 @@ function renderGaps() {
   if (f && f.tagName === 'TEXTAREA' && $('gaps').contains(f)) return;   // đang gõ thì không vẽ lại
   var h = '<section class="card"><div class="hd"><h3>Gap còn tồn tại, gom theo nhóm</h3></div>' +
     '<p class="note">Lấy từ phiên bản CV mới nhất của các job đang hiện. Bỏ qua gap không thể khai thêm (tiếng Trung, bằng y dược, kinh nghiệm ngân hàng...). Trả lời một lần cho cả nhóm: câu trả lời vào tab Bank mới để dùng cho mọi job sau này.</p>' +
-    '<p class="note">' + (g.updated ? 'Cập nhật lúc ' + esc(g.updated) : 'Chưa có thống kê') + (/^Lỗi/.test(g.status) ? ' · <span style="color:var(--bad)">' + esc(g.status) + '</span>' : '') + '</p>' +
+    '<p class="note">' + (g.updated ? 'Cập nhật lúc ' + esc(fd(g.updated)) : 'Chưa có thống kê') + (/^Lỗi/.test(g.status) ? ' · <span style="color:var(--bad)">' + esc(g.status) + '</span>' : '') + '</p>' +
     '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang gom nhóm gap…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button></section>';
   if (!g.loaded) h += '<p class="note">Đang tải…</p>';
   else if (!g.groups.length) h += '<p class="note">' + (g.updated ? 'Không còn nhóm gap nào khai thêm được.' : 'Bấm "Cập nhật thống kê" để Claude gom nhóm gap.') + '</p>';
@@ -85,7 +85,7 @@ function renderGaps() {
       '<div class="gjobs">' + gr.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + '</button>'; }).join('') + '</div>' +
       ((gr.examples || []).length ? '<ul class="gex">' + gr.examples.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
       (gr.question ? '<p class="gq">' + esc(gr.question) + '</p>' : '');
-    if (done) h += '<p class="note">Đã trả lời lúc ' + esc(done.at) + (done.revised ? ', đã xếp sửa CV ' + done.revised + ' job' : '') + ': ' + esc(done.text) + '</p>';
+    if (done) h += '<p class="note">Đã trả lời lúc ' + esc(fd(done.at)) + (done.revised ? ', đã xếp sửa CV ' + done.revised + ' job' : '') + ': ' + esc(done.text) + '</p>';
     else h += '<textarea class="gans" data-g="' + esc(gr.id) + '" rows="3" placeholder="Trả lời bằng chi tiết thật: việc gì, quy mô, con số">' + esc(d) + '</textarea>' +
       '<div class="gbtns"><button class="btn sec" type="button" data-save="' + esc(gr.id) + '">Lưu vào kho</button><button class="btn" type="button" data-rev="' + esc(gr.id) + '">Lưu & sửa CV ' + gr.jobs.length + ' job</button></div>';
     h += '</section>';
@@ -199,7 +199,7 @@ function renderBank() {
       sc.items.map(function (it, j) {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
         return '<li class="bitem" data-k="' + key + '">' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
-          '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + it.date : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
+          '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + fd(it.date) : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
           (busy ? '<span class="bwait">Claude đang viết lại…</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
       }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
   });
@@ -273,13 +273,12 @@ document.addEventListener('visibilitychange', function () { if (document.visibil
 
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
 
+// Ngày hiển thị dạng dd-mm-yyyy (dữ liệu trong sheet vẫn yyyy-mm-dd)
+function fd(s) { return String(s == null ? '' : s).replace(/(\d{4})-(\d{1,2})-(\d{1,2})/g, function (m, y, mo, d) { return ('0' + d).slice(-2) + '-' + ('0' + mo).slice(-2) + '-' + y; }); }
 function pill(x) {
   var label = x.status === 'Chờ JD' ? 'Chờ đọc JD' : x.status === 'Đang chấm' ? 'Đang chấm' : /^(Chờ sửa|Đang sửa)$/.test(x.status) ? (x.revision && x.revision.rescore ? 'Đang chấm lại' : 'Đang sửa') : disp(x);
   var txt = label;
-  if (label === 'Đã apply' && x.applied) {   // "Đã apply 25/12" (năm khác năm nay thì ghi cả năm)
-    var m = String(x.applied).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (m) txt += ' ' + ('0' + m[3]).slice(-2) + '/' + ('0' + m[2]).slice(-2) + (+m[1] !== new Date().getFullYear() ? '/' + m[1] : '');
-  }
+  if (label === 'Đã apply' && x.applied) txt += ' ' + fd(String(x.applied).slice(0, 10));   // "Đã apply 25-12-2026"
   return '<span class="pill ' + (STAGE_CLS[label] || 'wait') + '">' + esc(txt) + '</span>';
 }
 
@@ -321,7 +320,7 @@ function render() {
       if (gain > 0) score = '<span class="scrow"><span class="gain">+' + gain.toFixed(1) + '</span>' + score + '</span>';
     }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
-      esc(x.company || '') + (x.company ? ' · ' : '') + esc(x.created) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm">Yêu cầu ' + esc(x.yearsTxt) + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
+      esc(x.company || '') + (x.company ? ' · ' : '') + esc(fd(x.created)) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm">Yêu cầu ' + esc(x.yearsTxt) + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
   }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
   if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
@@ -365,7 +364,7 @@ function topActions(x) {
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
   if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
-  if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(c.at) : '') + ')</small></summary>' +
+  if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(fd(c.at)) : '') + ')</small></summary>' +
     '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button></details>';
   return h;
 }
@@ -415,8 +414,8 @@ function wireTop(x) {
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
-  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
-       '<p style="margin-top:6px">' + (rescoring(x) ? '' : pill(x)) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
+  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(fd(x.created)) + '</p>' +
+       '<p style="margin-top:6px">' + (rescoring(x) ? '' : pill(x)) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
     var cur = disp(x);
@@ -433,7 +432,7 @@ function renderDetail(x) {
     h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
     if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">' + esc(x.error) + (x.revision && /chưa được|lỗi/i.test(x.error) ? '<br><button class="btn" id="revRetry" type="button" style="margin-top:8px">Thử lại</button>' : '') + '</div>';
-    if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc((x.revision || {}).at || '') + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
+    if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc(fd((x.revision || {}).at || '')) + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
     var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc', location: 'Không làm việc tại TP.HCM', contract: 'Hợp đồng không chính thức', sales_role: 'Thực chất là việc sales' };
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
@@ -550,10 +549,10 @@ function versionsCard(x, r) {
          (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '');
     var links = '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
-    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
     else {
       if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
-      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(v.at || '') + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
       if (i === vs.length - 1) h += '</details>';
     }
   });
