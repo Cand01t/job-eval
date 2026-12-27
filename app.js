@@ -49,8 +49,8 @@ function saveCache(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 // Dấu vân tay hàng đợi: đổi khi có job mới, job chấm xong / chấm lại / sửa xong
 function qSig() { return items.map(function (x) { return x.id + '|' + x.status + '|' + x.overall + '|' + (x.versions || []).length; }).join(';'); }
 var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [], demand: c.demand || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [], demand: [] }; })(), gapTimer = null;
-// Tab Thống kê có 2 tab nhỏ: "Nhu cầu JD" (JD hay đòi gì) và "Gap" (còn thiếu gì); bộ lọc nhu cầu: tất cả / điểm ≥ 7 / đã apply
-var statSub = (function () { try { return localStorage.getItem('statSub') || 'demand'; } catch (e) { return 'demand'; } })(), demFilter = 'all', demOpen = {};
+// Bộ lọc nhu cầu: tất cả / điểm ≥ 7 / đã apply
+var demFilter = 'all';
 function ensureTab(t) {
   if (t === 'gaps' && (!gapState.loaded || gapPending())) loadGaps();
   if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
@@ -64,7 +64,7 @@ $('tabs').onclick = function (e) {
   tab = t; try { localStorage.setItem('tab', t); } catch (er) {}
   ensureTab(t); render(); window.scrollTo(0, 0);
 };
-function gapPending() { return /^(Chờ|Đang làm)$/.test(gapState.status); }
+function gapPending() { return /^(Chờ|Đang làm)$/.test(gapState.status) || (gapState.demand || []).some(function (d) { return d.draft && /^(Chờ|Đang viết)$/.test(d.draft.status); }); }
 function loadGaps() {
   if (gapState.loading) return; gapState.loading = true;
   api('getGapStats').then(function (g) { gapState = { loaded: true, loading: false, status: g.status, updated: g.updated, groups: g.groups || [], demand: g.demand || [] }; saveCache('gapCache', { status: g.status, updated: g.updated, groups: g.groups || [], demand: g.demand || [] }); if (tab === 'gaps' && !openId) render(); })
@@ -73,80 +73,125 @@ function loadGaps() {
   gapTimer = setTimeout(function () { if (tab === 'gaps' && gapPending()) loadGaps(); }, 20000);
 }
 var APPLIED_RE = /^(Đã apply|Đã phỏng vấn|Đã bị từ chối|Đã nhận offer|Từ chối offer)$/;
-function demandHtml(g) {
-  if (!g.loaded) return '<p class="note">Đang tải…</p>';
+var demWeak = false;   // bộ lọc "Yếu / Chưa có": chỉ hiện chỗ cần cải thiện
+function demRows(g) {
   var keep = function (j) { return demFilter === 'top' ? Number(j.overall) >= 7 : demFilter === 'applied' ? APPLIED_RE.test(j.stage || '') : true; };
   var pool = {}; (g.demand || []).forEach(function (d) { d.jobs.forEach(function (j) { if (keep(j)) pool[j.id] = 1; }); });
-  var total = Object.keys(pool).length, val = { ok: 1, half: 0.5 };
+  var val = { ok: 1, half: 0.5 };
   var rows = (g.demand || []).map(function (d) {
     var js = d.jobs.filter(keep), req = js.filter(function (j) { return j.req; }).length;
     var cov = js.length ? js.reduce(function (n, j) { return n + (val[j.match] || 0); }, 0) / js.length : 0;
-    return { d: d, js: js, req: req, cov: cov };
-  }).filter(function (x) { return x.js.length >= 2; }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
-  var h = '<div class="dfil">' + [['all', 'Tất cả job'], ['top', 'Điểm ≥ 7'], ['applied', 'Đã apply']].map(function (f) { return '<button type="button" data-df="' + f[0] + '" class="' + (demFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>';
+    return { d: d, js: js, req: req, cov: cov, lv: cov >= 0.75 ? ['Mạnh', 'dg'] : cov >= 0.35 ? ['Yếu', 'dy'] : ['Chưa có', 'dr'] };
+  }).filter(function (x) { return x.js.length >= 2 && (!demWeak || x.cov < 0.75); }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
+  return { rows: rows, total: Object.keys(pool).length };
+}
+function draftTag(dr) {
+  if (!dr) return '';
+  var t = /^(Chờ|Đang viết)$/.test(dr.status) ? 'Claude đang soạn' : dr.status === 'Xong' ? 'Bản soạn chờ duyệt' : dr.status === 'Đã lưu' ? 'Đã lưu vào kho' : 'Soạn lỗi';
+  return '<small class="dtag">' + t + '</small>';
+}
+function demandHtml(g) {
+  if (!g.loaded) return '<p class="note">Đang tải…</p>';
+  var h = '<div class="dfil">' + [['all', 'Tất cả job'], ['top', 'Điểm ≥ 7'], ['applied', 'Đã apply']].map(function (f) { return '<button type="button" data-df="' + f[0] + '" class="' + (demFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') +
+    '<button type="button" id="demWeak" class="' + (demWeak ? 'on' : '') + '">Yếu / Chưa có</button></div>';
   if (!(g.demand || []).length) return h + '<p class="note">' + (g.updated ? 'Chưa có thống kê nhu cầu. Bấm "Cập nhật thống kê".' : 'Bấm "Cập nhật thống kê" để Claude gom yêu cầu của các JD.') + '</p>';
-  if (!rows.length) return h + '<p class="note">Chưa đủ job trong bộ lọc này (cần ít nhất 2 job cùng một yêu cầu).</p>';
-  h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + total + ' job · xếp theo số job ghi là bắt buộc / việc chính. Chạm để xem job nào đòi và JD viết thế nào.</p>';
-  rows.forEach(function (x) {
-    var lv = x.cov >= 0.75 ? ['Mạnh', 'dg'] : x.cov >= 0.35 ? ['Yếu', 'dy'] : ['Chưa có', 'dr'], open = demOpen[x.d.id];
-    h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + lv[1] + '">' + lv[0] + '</span></div>' +
-      '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + total + ' job · ' + x.req + ' bắt buộc</small>';
-    if (open) h += ((x.d.examples || []).length ? '<ul class="gex">' + x.d.examples.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
-      '<div class="djobs">' + x.js.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + (j.req ? ' · bắt buộc' : '') + ' · ' + ({ ok: '✓', half: '½' }[j.match] || '✗') + '</button>'; }).join('') + '</div>';
-    h += '</div>';
+  var R = demRows(g);
+  if (!R.rows.length) return h + '<p class="note">' + (demWeak ? 'Không còn yêu cầu nào Yếu / Chưa có trong bộ lọc này.' : 'Chưa đủ job trong bộ lọc này (cần ít nhất 2 job cùng một yêu cầu).') + '</p>';
+  h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + R.total + ' job · xếp theo số job ghi là bắt buộc / việc chính. Chạm vào một yêu cầu để xem chi tiết và khai thêm kinh nghiệm.</p>';
+  R.rows.forEach(function (x) {
+    h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
+      '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(R.total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
   });
   h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = CV của anh khớp yêu cầu này tới đâu, tính trung bình trên các job trong bộ lọc (✓ khớp rõ, ½ một phần, ✗ chưa có).</p></section>';
   return h;
 }
+// Job sẽ được sửa CV khi lưu: có yêu cầu này, chưa ẩn, chưa apply, đang Đã chấm
+function demTargets(d) {
+  return d.jobs.filter(function (j) { var it = items.filter(function (y) { return y.id === j.id; })[0]; return it && it.status === 'Xong' && !String(it.stage || '').trim(); });
+}
+function roleSections() {
+  return (bankState.sections || []).map(function (s) { return s.name; }).filter(function (n) { return n.indexOf(' — ') > 0; });
+}
+/* Popup một yêu cầu: chi tiết + khai thông tin thật → Claude soạn → duyệt → lưu kho & sửa CV */
+function openDemand(tid) {
+  var d = (gapState.demand || []).filter(function (x) { return x.id === tid; })[0]; if (!d) return;
+  var old = $('demSheet'); if (old) old.remove();
+  var R = demRows(gapState).rows.filter(function (x) { return x.d.id === tid; })[0], lv = R ? R.lv : ['', ''], dr = d.draft, targets = demTargets(d), dk = 'dem_' + tid;
+  var draft = khoDraft[dk] || {}, secs = roleSections();
+  var h = '<div class="fithd"><div class="sheethd"><b>' + esc(d.title) + '</b><span class="note">' + d.jobs.length + ' job yêu cầu' + (lv[0] ? ' · CV khớp: ' + lv[0] : '') + '</span></div><button class="btn sec" type="button" id="demClose">Đóng</button></div>';
+  if ((d.examples || []).length) h += '<div class="plabel">JD viết</div><ul class="gex">' + d.examples.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+  h += '<div class="plabel">Job yêu cầu</div><div class="djobs">' + d.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + (j.req ? ' · bắt buộc' : '') + ' · ' + ({ ok: '✓', half: '½' }[j.match] || '✗') + '</button>'; }).join('') + '</div>';
+  if (dr && /^(Chờ|Đang viết)$/.test(dr.status)) h += '<p class="note" style="margin-top:14px">Claude đang soạn mục mới cho ' + esc(dr.section) + ', thường mất vài phút. Xong sẽ hiện ở đây để anh duyệt.</p>';
+  else if (dr && dr.status === 'Xong') h += '<div class="plabel">Bản Claude soạn (sửa tay được) · ' + esc(dr.section) + '</div><textarea id="demNew" rows="5">' + esc(dr.result) + '</textarea>' +
+    (dr.note ? '<p class="note">' + esc(dr.note) + '</p>' : '') +
+    '<p class="note">Lưu sẽ thêm mục này vào kho (Bank mới)' + (targets.length ? ' và sửa CV ' + targets.length + ' job có yêu cầu này mà chưa ẩn, chưa apply: ' + targets.map(function (j) { return esc(j.company || j.title); }).join(', ') + '.' : '. Không có job nào cần sửa CV: các job có yêu cầu này đều đã ẩn hoặc đã apply.') + '</p>' +
+    '<div class="sheetft"><button class="btn sec" type="button" id="demNo">Bỏ</button><button class="btn" type="button" id="demOk">Lưu' + (targets.length ? ' & sửa CV ' + targets.length + ' job' : ' vào kho') + '</button></div>';
+  else {
+    if (dr && dr.status === 'Đã lưu') h += '<p class="note" style="margin-top:14px">Đã lưu vào kho lúc ' + esc(fd(dr.at)) + ': ' + esc(dr.result) + '</p>';
+    if (dr && dr.status === 'Lỗi') h += '<p class="note" style="margin-top:14px;color:var(--bad)">Lần trước Claude chưa soạn được: ' + esc(dr.note || 'lỗi') + '</p>';
+    h += '<div class="plabel">Lưu vào đâu trong kho</div><select id="demSec" class="stsel">' + (secs.length ? '' : '<option value="">Đang tải danh sách vai trò…</option>') +
+      secs.map(function (n) { return '<option' + (draft.sec === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+      '<div class="plabel">Thông tin thật</div><textarea id="demAns" rows="5" placeholder="Việc gì, ở đâu, quy mô, con số, kết quả">' + esc(draft.text || '') + '</textarea>' +
+      '<div class="sheetft"><button class="btn" type="button" id="demGo">Nhờ Claude soạn</button></div>';
+  }
+  var sh = document.createElement('div'); sh.id = 'demSheet'; sh.className = 'sheet'; sh.innerHTML = h;
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  function close() { sh.remove(); document.body.classList.remove('sheetopen'); }
+  $('demClose').onclick = close;
+  [].forEach.call(sh.querySelectorAll('.djobs button'), function (b) { b.onclick = function () { close(); openDetail(b.getAttribute('data-job')); }; });
+  var ta = $('demAns'), sel = $('demSec');
+  if (sel && !roleSections().length) api('getBank').then(function (b) {   // chưa có danh sách vai trò trên máy: tải kho rồi điền vào ô chọn
+    if (!b || !b.sections) return;
+    bankState.sections = b.sections; bankState.added = b.added || 0; bankState.edits = b.edits || []; bankState.loaded = true; saveBank();
+    if ($('demSec')) $('demSec').innerHTML = roleSections().map(function (n) { return '<option' + (draft.sec === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+  }).catch(function () {});
+  function keepDraft() { khoDraft[dk] = { text: ta.value, sec: sel.value }; if (!ta.value.trim()) delete khoDraft[dk]; saveKhoDraft(); }
+  if (ta) { ta.oninput = keepDraft; sel.onchange = keepDraft; }
+  if ($('demGo')) $('demGo').onclick = function () {
+    var b = this, ans = ta.value.trim();
+    if (ans.length < 10) { toast('Viết rõ hơn một chút: việc gì, quy mô, kết quả'); return; }
+    if (!sel.value) { toast('Chọn vai trò trong kho để lưu'); return; }
+    b.disabled = true; b.textContent = 'Đang gửi…';
+    api('requestDemandDraft', { tid: tid, section: sel.value, answer: ans }).then(function (r) {
+      delete khoDraft[dk]; saveKhoDraft();
+      d.draft = { id: r.id, section: sel.value, status: 'Chờ', result: '', note: '' }; saveCache('gapCache', gapState);
+      toast(r.fire && !r.fire.ok ? 'Đã xếp, app tự gọi Claude sau ít phút' : 'Claude đang soạn, xong sẽ hiện ở đây');
+      close(); renderGaps(); clearTimeout(gapTimer); gapTimer = setTimeout(loadGaps, 20000);
+    }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Nhờ Claude soạn'; });
+  };
+  if ($('demOk')) $('demOk').onclick = function () {
+    var b = this, txt = $('demNew').value.trim();
+    if (!txt) { toast('Bản soạn đang trống'); return; }
+    b.disabled = true; b.textContent = 'Đang lưu…';
+    api('acceptKhoEdit', dr.id, txt).then(function (r) {
+      d.draft.status = 'Đã lưu'; d.draft.result = txt; saveCache('gapCache', gapState);
+      toast('Đã lưu vào kho' + (r.queued ? ', xếp sửa CV ' + r.queued + ' job' : ''));
+      close(); renderGaps(); refresh(true);
+    }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Lưu'; });
+  };
+  if ($('demNo')) $('demNo').onclick = function () {
+    api('rejectKhoEdit', dr.id).catch(function () {});
+    delete d.draft; saveCache('gapCache', gapState); close(); renderGaps();
+  };
+}
 function renderGaps() {
-  var g = gapState, f = document.activeElement;
-  if (f && f.tagName === 'TEXTAREA' && $('gaps').contains(f)) return;   // đang gõ thì không vẽ lại
-  var h = '<section class="card"><div class="hd"><h3>Thống kê</h3></div>' +
+  var g = gapState;
+  var h = '<section class="card"><div class="hd"><h3>Thống kê nhu cầu JD</h3></div>' +
     '<p class="note">' + (g.updated ? 'Cập nhật lúc ' + esc(fd(g.updated)) : 'Chưa có thống kê') + (/^Lỗi/.test(g.status) ? ' · <span style="color:var(--bad)">' + esc(g.status) + '</span>' : '') + '</p>' +
-    '<button class="btn" id="gapRefresh" type="button"' + (gapPending() ? ' disabled>Claude đang thống kê…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button>' +
-    '<div class="seg" role="tablist"><button type="button" data-sub="demand" class="' + (statSub === 'demand' ? 'on' : '') + '">Nhu cầu JD</button><button type="button" data-sub="gap" class="' + (statSub === 'gap' ? 'on' : '') + '">Gap</button></div></section>';
-  if (statSub === 'demand') h += demandHtml(g);
-  else h += '<p class="note" style="margin:0 4px 10px">Lấy từ phiên bản CV mới nhất của các job đang hiện. Bỏ qua gap không thể khai thêm (tiếng Trung, bằng y dược, kinh nghiệm ngân hàng...). Trả lời một lần cho cả nhóm: câu trả lời vào tab Bank mới để dùng cho mọi job sau này.</p>';
-  if (statSub !== 'gap') {}
-  else if (!g.loaded) h += '<p class="note">Đang tải…</p>';
-  else if (!g.groups.length) h += '<p class="note">' + (g.updated ? 'Không còn nhóm gap nào khai thêm được.' : 'Bấm "Cập nhật thống kê" để Claude gom nhóm gap.') + '</p>';
-  (statSub === 'gap' ? g.groups : []).forEach(function (gr) {
-    var d = drafts['gap_' + gr.id] || '', done = gr.answered;
-    h += '<section class="card gcard"><div class="gh"><h3>' + esc(gr.title) + '</h3><span class="gcount">' + gr.jobs.length + ' job</span></div>' +
-      '<div class="gjobs">' + gr.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + '</button>'; }).join('') + '</div>' +
-      ((gr.examples || []).length ? '<ul class="gex">' + gr.examples.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-      (gr.question ? '<p class="gq">' + esc(gr.question) + '</p>' : '');
-    if (done) h += '<p class="note">Đã trả lời lúc ' + esc(fd(done.at)) + (done.revised ? ', đã xếp sửa CV ' + done.revised + ' job' : '') + ': ' + esc(done.text) + '</p>';
-    else h += '<textarea class="gans" data-g="' + esc(gr.id) + '" rows="3" placeholder="Trả lời bằng chi tiết thật: việc gì, quy mô, con số">' + esc(d) + '</textarea>' +
-      '<div class="gbtns"><button class="btn sec" type="button" data-save="' + esc(gr.id) + '">Lưu vào kho</button><button class="btn" type="button" data-rev="' + esc(gr.id) + '">Lưu & sửa CV ' + gr.jobs.length + ' job</button></div>';
-    h += '</section>';
-  });
+    '<button class="btn" id="gapRefresh" type="button"' + (/^(Chờ|Đang làm)$/.test(g.status) ? ' disabled>Claude đang thống kê…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button></section>';
+  h += demandHtml(g);
   var el = $('gaps'); el.innerHTML = h;
-  [].forEach.call(el.querySelectorAll('[data-sub]'), function (b) { b.onclick = function () { statSub = b.getAttribute('data-sub'); try { localStorage.setItem('statSub', statSub); } catch (er) {} renderGaps(); }; });
   [].forEach.call(el.querySelectorAll('[data-df]'), function (b) { b.onclick = function () { demFilter = b.getAttribute('data-df'); renderGaps(); }; });
-  [].forEach.call(el.querySelectorAll('.drow'), function (b) { b.onclick = function () { var k = b.getAttribute('data-d'); demOpen[k] = !demOpen[k]; renderGaps(); }; });
-  [].forEach.call(el.querySelectorAll('.djobs button'), function (b) { b.onclick = function (e) { e.stopPropagation(); openDetail(b.getAttribute('data-job')); }; });
+  if ($('demWeak')) $('demWeak').onclick = function () { demWeak = !demWeak; renderGaps(); };
+  [].forEach.call(el.querySelectorAll('.drow'), function (b) {
+    b.onclick = function () { openDemand(b.getAttribute('data-d')); };
+    b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDemand(b.getAttribute('data-d')); } };
+  });
   $('gapRefresh').onclick = function () {
     var b = this; b.disabled = true; b.textContent = 'Đang gửi…';
-    api('requestGapStats').then(function (r) { toast('Claude đang thống kê nhu cầu ' + (r.demandJobs || 0) + ' job và gap ' + r.jobs + ' job' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); gapState.status = 'Chờ'; render(); setTimeout(loadGaps, 20000); })
+    api('requestGapStats').then(function (r) { toast('Claude đang thống kê yêu cầu của ' + (r.demandJobs || 0) + ' job' + (r.fire && !r.fire.ok ? '. ' + r.fire.error : '')); gapState.status = 'Chờ'; render(); setTimeout(loadGaps, 20000); })
       .catch(function (e) { toast(e.message); b.disabled = false; b.textContent = 'Cập nhật thống kê'; });
   };
-  [].forEach.call(el.querySelectorAll('.gjobs button'), function (b) { b.onclick = function () { openDetail(b.getAttribute('data-job')); }; });
-  [].forEach.call(el.querySelectorAll('textarea.gans'), function (t) { t.oninput = function () { drafts['gap_' + t.getAttribute('data-g')] = t.value; saveDrafts(); }; });
-  [].forEach.call(el.querySelectorAll('[data-save],[data-rev]'), function (b) {
-    b.onclick = function () {
-      var gid = b.getAttribute('data-save') || b.getAttribute('data-rev'), rev = b.hasAttribute('data-rev'), gr = gapState.groups.filter(function (x) { return x.id === gid; })[0];
-      var ans = (drafts['gap_' + gid] || '').trim();
-      if (ans.length < 10) { toast('Câu trả lời quá ngắn'); return; }
-      if (rev && !confirm('Lưu câu trả lời vào kho và sửa CV ' + gr.jobs.length + ' job trong nhóm này? Mỗi job tốn 1 lượt chạy Claude.')) return;
-      b.disabled = true;
-      api('answerGap', gid, ans, rev).then(function (r) {
-        delete drafts['gap_' + gid]; saveDrafts();
-        toast('Đã lưu vào Bank mới (dòng ' + r.bankRow + ')' + (r.queued ? ', xếp sửa CV ' + r.queued + ' job' : ''));
-        loadGaps(); refresh(true);
-      }).catch(function (e) { toast(e.message); b.disabled = false; });
-    };
-  });
 }
 
 /* ================= Tab "Kho kinh nghiệm" ================= */
@@ -322,7 +367,7 @@ var lastView = null, enterT = null;
 function markEnter() {
   var v = openId ? 'job:' + openId : tab;
   if (v === lastView) return; lastView = v;
-  var fs = $('fitSheet'); if (fs) { fs.remove(); document.body.classList.remove('sheetopen'); }
+  ['fitSheet', 'demSheet'].forEach(function (k) { var fs = $(k); if (fs) { fs.remove(); document.body.classList.remove('sheetopen'); } });
   var b = document.body; b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter');
   clearTimeout(enterT); enterT = setTimeout(function () { b.classList.remove('enter'); }, 800);
 }
