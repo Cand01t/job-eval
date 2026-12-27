@@ -49,8 +49,7 @@ function saveCache(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 // Dấu vân tay hàng đợi: đổi khi có job mới, job chấm xong / chấm lại / sửa xong
 function qSig() { return items.map(function (x) { return x.id + '|' + x.status + '|' + x.overall + '|' + (x.versions || []).length; }).join(';'); }
 var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded: true, loading: false, status: c.status, updated: c.updated, groups: c.groups || [], demand: c.demand || [] } : { loaded: false, loading: false, status: '', updated: '', groups: [], demand: [] }; })(), gapTimer = null;
-// Bộ lọc nhu cầu: tất cả / điểm ≥ 7 / đã apply
-var demFilter = 'all';
+
 function ensureTab(t) {
   if (t === 'gaps') loadGaps();   // mỗi lần mở tab Thống kê đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải)
   if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
@@ -75,7 +74,7 @@ function loadGaps() {
 var APPLIED_RE = /^(Đã apply|Đã phỏng vấn|Đã bị từ chối|Đã nhận offer|Từ chối offer)$/;
 var demWeak = false;   // bộ lọc "Yếu / Chưa có": chỉ hiện chỗ cần cải thiện
 function demRows(g) {
-  var keep = function (j) { return demFilter === 'top' ? Number(j.overall) >= 7 : demFilter === 'applied' ? APPLIED_RE.test(j.stage || '') : true; };
+  var keep = function () { return true; };   // tính trên mọi job đã chấm (bỏ job Không apply)
   var pool = {}; (g.demand || []).forEach(function (d) { d.jobs.forEach(function (j) { if (keep(j)) pool[j.id] = 1; }); });
   // Mức khớp = kho (Kho gốc + Bank mới) đáp ứng yêu cầu tới đâu, Claude đánh giá lúc thống kê; không so với CV từng job
   var LV = { ok: ['Mạnh', 'dg'], half: ['Yếu', 'dy'], miss: ['Chưa có', 'dr'] };
@@ -92,11 +91,10 @@ function draftTag(dr) {
 }
 function demandHtml(g) {
   if (!g.loaded) return '<p class="note">Đang tải…</p>';
-  var h = '<div class="dfil">' + [['all', 'Tất cả job'], ['top', 'Điểm ≥ 7'], ['applied', 'Đã apply']].map(function (f) { return '<button type="button" data-df="' + f[0] + '" class="' + (demFilter === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') +
-    '<button type="button" id="demWeak" class="' + (demWeak ? 'on' : '') + '">Yếu / Chưa có</button></div>';
+  var h = '<div class="dfil"><button type="button" id="demWeak" class="' + (demWeak ? 'on' : '') + '">Yếu / Chưa có</button></div>';
   if (!(g.demand || []).length) return h + '<p class="note">' + (g.updated ? 'Chưa có thống kê nhu cầu. Bấm "Cập nhật thống kê".' : 'Bấm "Cập nhật thống kê" để Claude gom yêu cầu của các JD.') + '</p>';
   var R = demRows(g);
-  if (!R.rows.length) return h + '<p class="note">' + (demWeak ? 'Không còn yêu cầu nào Yếu / Chưa có trong bộ lọc này.' : 'Chưa đủ job trong bộ lọc này (cần ít nhất 2 job cùng một yêu cầu).') + '</p>';
+  if (!R.rows.length) return h + '<p class="note">' + (demWeak ? 'Không còn yêu cầu nào Yếu / Chưa có.' : 'Chưa có yêu cầu nào xuất hiện ở từ 2 job trở lên.') + '</p>';
   h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + R.total + ' job · xếp theo số job ghi là bắt buộc / việc chính. Chạm vào một yêu cầu để xem chi tiết và khai thêm kinh nghiệm.</p>';
   R.rows.forEach(function (x) {
     h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
@@ -182,7 +180,6 @@ function renderGaps() {
     '<button class="btn" id="gapRefresh" type="button"' + (/^(Chờ|Đang làm)$/.test(g.status) ? ' disabled>Claude đang thống kê…' : /^Lỗi/.test(g.status) ? '>Thử lại' : '>Cập nhật thống kê') + '</button></section>';
   h += demandHtml(g);
   var el = $('gaps'); el.innerHTML = h;
-  [].forEach.call(el.querySelectorAll('[data-df]'), function (b) { b.onclick = function () { demFilter = b.getAttribute('data-df'); renderGaps(); }; });
   if ($('demWeak')) $('demWeak').onclick = function () { demWeak = !demWeak; renderGaps(); };
   [].forEach.call(el.querySelectorAll('.drow'), function (b) {
     b.onclick = function () { openDemand(b.getAttribute('data-d')); };
