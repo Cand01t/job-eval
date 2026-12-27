@@ -135,9 +135,11 @@ function openDemand(tid) {
   }
   var sh = document.createElement('div'); sh.id = 'demSheet'; sh.className = 'sheet'; sh.innerHTML = h;
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
-  function close() { sh.remove(); document.body.classList.remove('sheetopen'); }
-  $('demClose').onclick = close;
-  [].forEach.call(sh.querySelectorAll('.djobs button'), function (b) { b.onclick = function () { close(); openDetail(b.getAttribute('data-job')); }; });
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
+  $('demClose').onclick = function () { close(); };
+  [].forEach.call(sh.querySelectorAll('.djobs button'), function (b) { b.onclick = function () {   // thay bước popup bằng trang job
+    var id = b.getAttribute('data-job'); close({ noBack: true }); openId = id; history.replaceState({ job: id }, '', '#job=' + id); render(); window.scrollTo(0, 0);
+  }; });
   var ta = $('demAns'), sel = $('demSec');
   if (sel && !roleSections().length) api('getBank').then(function (b) {   // chưa có danh sách vai trò trên máy: tải kho rồi điền vào ô chọn
     if (!b || !b.sections) return;
@@ -208,8 +210,8 @@ function khoSheet(o) {
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
   var ta = $('khoTa');
   ta.oninput = function () { if (ta.value.trim()) khoDraft[o.dk] = ta.value; else delete khoDraft[o.dk]; saveKhoDraft(); };
-  function close() { sh.remove(); document.body.classList.remove('sheetopen'); if (tab === 'bank' && !openId) renderBank(); }
-  $('khoCancel').onclick = close;   // nháp vẫn giữ, mở lại là còn
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); if (tab === 'bank' && !openId) renderBank(); });
+  $('khoCancel').onclick = function () { close(); };   // nháp vẫn giữ, mở lại là còn
   $('khoGo').onclick = function () { o.send(ta.value, this, function () { delete khoDraft[o.dk]; saveKhoDraft(); close(); }); };
   setTimeout(function () { ta.focus(); }, 50);
 }
@@ -242,7 +244,8 @@ function showKhoResult() {
     (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') +
     '<div class="row">' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '<button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button></div></div>';
   document.body.appendChild(pop);
-  function close(done) { pop.remove(); bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); renderBank(); if (done) showKhoResult(); }
+  var again = false, closeH = sheetHook(function () { pop.remove(); bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); renderBank(); if (again) setTimeout(showKhoResult, 350); });
+  function close(done) { again = !!done; closeH(); }
   $('khoNo').onclick = function () { api('rejectKhoEdit', e.id).catch(function () {}); close(true); };
   if (!ok) $('khoRetry').onclick = function () {
     var b = this; b.disabled = true; b.textContent = 'Đang gửi...';
@@ -365,7 +368,7 @@ var lastView = null, enterT = null;
 function markEnter() {
   var v = openId ? 'job:' + openId : tab;
   if (v === lastView) return; lastView = v;
-  ['fitSheet', 'demSheet'].forEach(function (k) { var fs = $(k); if (fs) { fs.remove(); document.body.classList.remove('sheetopen'); } });
+  while (sheetStack.length) sheetStack[sheetStack.length - 1]({ noBack: true });
   var b = document.body; b.classList.remove('enter'); void b.offsetWidth; b.classList.add('enter');
   clearTimeout(enterT); enterT = setTimeout(function () { b.classList.remove('enter'); }, 800);
 }
@@ -606,7 +609,8 @@ function openFit() {
   var sh = document.createElement('div'); sh.id = 'fitSheet'; sh.className = 'sheet fit';
   sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>' + esc(fitSheet.title) + '</b><span class="note">' + fitSheet.sub + '</span></div><button class="btn sec" type="button" id="fitClose">Đóng</button></div>' + fitSheet.html;
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
-  $('fitClose').onclick = function () { sh.remove(); document.body.classList.remove('sheetopen'); };
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
+  $('fitClose').onclick = function () { close(); };
 }
 function fitCard(x, r) {
   var fb = r.fit_breakdown; if (!fb) return '';
@@ -687,9 +691,23 @@ function pickStage(x, s, btn) {
 
 /* Nút Back của điện thoại: trang chi tiết là 1 bước trong lịch sử, Back quay về danh sách thay vì thoát app */
 var newJdOpen = null;
+/* Popup (sheet) có một bước trong lịch sử: nút Back của điện thoại đóng popup thay vì thoát app */
+var sheetStack = [], ignorePop = 0;
+function sheetHook(fn) {
+  var done = false;
+  function close(opt) {
+    if (done) return; done = true;
+    var i = sheetStack.indexOf(close); if (i >= 0) sheetStack.splice(i, 1);
+    fn(opt);
+    if (!(opt && opt.fromPop) && !(opt && opt.noBack)) { ignorePop++; history.back(); }
+  }
+  sheetStack.push(close);
+  history.pushState({ sheet: 1, job: openId }, '', location.href);
+  return close;
+}
 function openDetail(id) { openId = id; history.pushState({ job: id }, '', '#job=' + id); render(); window.scrollTo(0, 0); }
 function goBack() { if (history.state && history.state.job && history.length > 1 && !goBack.direct) history.back(); else { openId = null; goBack.direct = false; history.replaceState(null, '', location.pathname + location.search); render(); } }
-window.addEventListener('popstate', function (e) { openId = e.state && e.state.job || hashJob() || null; render(); window.scrollTo(0, 0); });
+window.addEventListener('popstate', function (e) { if (ignorePop) { ignorePop--; return; } if (sheetStack.length) { sheetStack[sheetStack.length - 1]({ fromPop: true }); return; } openId = e.state && e.state.job || hashJob() || null; render(); window.scrollTo(0, 0); });
 
 function jdBox(x) {
   return '<label for="fixJd">Dán nội dung JD, hoặc link tới tin tuyển dụng này ở trang khác</label><textarea id="fixJd" rows="6" placeholder="Nội dung JD, hoặc link (trang tuyển dụng của công ty, ITviec, TopCV...)">' + esc((drafts[x.id] || {}).jd || '') + '</textarea>' +
