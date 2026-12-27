@@ -52,7 +52,7 @@ var gapState = (function () { var c = readCache('gapCache'); return c ? { loaded
 // Bộ lọc nhu cầu: tất cả / điểm ≥ 7 / đã apply
 var demFilter = 'all';
 function ensureTab(t) {
-  if (t === 'gaps' && (!gapState.loaded || gapPending())) loadGaps();
+  if (t === 'gaps') loadGaps();   // mỗi lần mở tab Thống kê đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải)
   if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
   else if (t === 'bank' && (bankState.edits || []).length) loadKhoEdits();
 }
