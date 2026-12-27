@@ -346,12 +346,13 @@ function tick() {
   };
 }
 
+function rescoring(x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status) && !!(x.revision && x.revision.rescore); }
 /* Đầu trang job: mở trang ứng tuyển + cover letter (Claude viết từ JD + CV mới nhất, qua /humanizer) */
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
   var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
     '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
-    (x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
+    (rescoring(x) ? '<button class="btn sec" type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
   if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
@@ -406,13 +407,13 @@ function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
   h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(x.created) + '</p>' +
-       '<p style="margin-top:6px">' + pill(x) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
+       '<p style="margin-top:6px">' + (rescoring(x) ? '' : pill(x)) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(x.applied) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
     var cur = disp(x);
-    h += '</div><div class="card"><h3>Trạng thái</h3><div class="chips">' + STAGES.map(function (s) {
-      return '<button type="button" class="chip ' + (STAGE_CLS[s] || '') + (s === cur ? ' on' : '') + '" data-st="' + esc(s) + '"' + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</button>';
-    }).join('') + '</div><p class="note">Chọn "Không apply" hoặc "Đã bị từ chối" thì job được ẩn khỏi danh sách. Từ "Đã apply" trở đi app tự cập nhật tab tracker.</p></div><div class="card">';
+    h += '</div><div class="card"><h3>Trạng thái</h3><select id="stageSel" class="stsel">' + STAGES.map(function (s) {
+      return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</option>';
+    }).join('') + '</select><p class="note">Chọn "Không apply" hoặc "Đã bị từ chối" thì job được ẩn khỏi danh sách. Từ "Đã apply" trở đi app tự cập nhật tab tracker.</p></div><div class="card">';
   }
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
@@ -434,13 +435,12 @@ function renderDetail(x) {
     var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
     h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
          (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div></div>';
-    if (seedMode) h += '<p class="note">Điểm tổng = Job fit ÷ 10. CV dựng từ CV gốc nên chất lượng chỉ kiểm tra đạt/không đạt, không cộng vào điểm.</p>';
     if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
     if (qc && qc.note) h += '<p class="note">' + esc(qc.note) + '</p>';
     if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
     h += '</div>';
-    h += fitCard(x, r);
     h += versionsCard(x, r);
+    h += fitCard(x, r);
     var gaps = r.residual_gaps || [];
     h += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>' + (gaps.length ? '' : '<p class="note">Không còn gap quan trọng.</p>');
     var dr = draftOf(x.id), lock = x.revising ? ' disabled' : '';
@@ -484,9 +484,8 @@ function renderDetail(x) {
   }
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
-  Array.prototype.forEach.call(d.querySelectorAll('.chip[data-st]'), function (b) {
-    b.onclick = function () { pickStage(x, b.getAttribute('data-st'), b); };
-  });
+  var ss = $('stageSel');
+  if (ss) ss.onchange = function () { pickStage(x, ss.value, ss); };
   Array.prototype.forEach.call(d.querySelectorAll('textarea.ans'), function (t) {
     t.oninput = function () { var o = draftOf(x.id); o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); };
   });
