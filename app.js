@@ -328,9 +328,9 @@ var drafts = {}; try { drafts = JSON.parse(localStorage.getItem('drafts') || '{}
 function draftOf(id) {
   var o = drafts[id] = drafts[id] || {}, x = items.filter(function (y) { return y.id === id; })[0], nv = x ? (x.versions || []).length : 0;
   // Nháp trả lời gap gắn với bản CV lúc gõ: CV đã có bản mới (sửa xong, kể cả gửi từ máy khác) thì bỏ nháp cũ, vì gap đã đổi
-  if (o.v != null && nv > o.v) { o.a = {}; o.note = ''; }
+  if (o.v != null && nv > o.v) { o.a = {}; o.note = ''; o.k = {}; }
   o.v = nv;
-  if (!o.a) o.a = {}; if (o.note == null) o.note = ''; return o;
+  if (!o.a) o.a = {}; if (!o.k) o.k = {}; if (o.note == null) o.note = ''; return o;
 }
 function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
 
@@ -537,6 +537,8 @@ function renderDetail(x) {
     gaps.forEach(function (g, i) {
       h += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div><div>' + esc(g.close) + '</div>' +
            (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') +
+           // Kho đã có mục liên quan nhưng CV không dùng (bị cắt / bằng chứng yếu): cho chọn đưa vào CV khi gửi sửa
+           (g.kho ? '<div class="kho"><small>Có trong kho</small><div>' + esc(g.kho) + '</div><label><input type="checkbox" class="kuse" data-i="' + i + '"' + (dr.k[i] ? ' checked' : '') + lock + '> Đưa mục này vào CV</label></div>' : '') +
            '<textarea class="ans" data-i="' + i + '" rows="2" placeholder="Trả lời bằng chi tiết thật: làm gì, quy mô, con số. Bỏ trống nếu không có."' + lock + '>' + esc(dr.a[i] || '') + '</textarea></div>';
     });
     h += '<div class="gap"><b>Yêu cầu sửa khác</b><textarea id="revNote" rows="3" placeholder="VD: đổi title thành Brand Manager, bỏ bullet Year-End Party, nhấn mạnh kinh nghiệm APAC..."' + lock + '>' + esc(dr.note || '') + '</textarea></div>' +
@@ -577,6 +579,9 @@ function renderDetail(x) {
   wireTop(x);
   var ss = $('stageSel');
   if (ss) ss.onchange = function () { pickStage(x, ss.value, ss); };
+  Array.prototype.forEach.call(d.querySelectorAll('input.kuse'), function (c) {
+    c.onchange = function () { var o = draftOf(x.id), i = c.getAttribute('data-i'); if (c.checked) o.k[i] = 1; else delete o.k[i]; saveDrafts(); };
+  });
   Array.prototype.forEach.call(d.querySelectorAll('textarea.ans'), function (t) {
     t.oninput = function () { var o = draftOf(x.id); o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); };
   });
@@ -659,7 +664,9 @@ function sendRevision(x, btn) {
   var answers = gaps.map(function (g, i) { return { requirement: g.requirement, question: g.question, answer: (dr.a[i] || '').trim() }; })
                     .filter(function (a) { return a.answer; });
   var note = (dr.note || '').trim();
-  if (!answers.length && !note) { toast('Nhập ít nhất một câu trả lời hoặc yêu cầu sửa'); return; }
+  var kho = gaps.map(function (g, i) { return dr.k[i] && g.kho ? '- Gap "' + g.requirement + '": đưa vào CV mục có sẵn trong kho: ' + g.kho : ''; }).filter(Boolean);
+  if (kho.length) note = (note ? note + '\n' : '') + 'Đưa các mục CÓ SẴN trong kho sau vào CV (dùng đúng mục trong kho, không ghi thêm vào Bank mới; cần chỗ để vừa 2 trang thì bỏ bullet ít liên quan tới JD nhất):\n' + kho.join('\n');
+  if (!answers.length && !note) { toast('Nhập ít nhất một câu trả lời, chọn một mục trong kho, hoặc ghi yêu cầu sửa'); return; }
   btn.disabled = true; btn.textContent = 'Đang gửi...';
   api('requestRevision', x.id, { answers: answers, note: note }).then(function (it) {
     delete drafts[x.id]; saveDrafts();
