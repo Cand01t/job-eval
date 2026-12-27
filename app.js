@@ -77,12 +77,12 @@ var demWeak = false;   // bộ lọc "Yếu / Chưa có": chỉ hiện chỗ c�
 function demRows(g) {
   var keep = function (j) { return demFilter === 'top' ? Number(j.overall) >= 7 : demFilter === 'applied' ? APPLIED_RE.test(j.stage || '') : true; };
   var pool = {}; (g.demand || []).forEach(function (d) { d.jobs.forEach(function (j) { if (keep(j)) pool[j.id] = 1; }); });
-  var val = { ok: 1, half: 0.5 };
+  // Mức khớp = kho (Kho gốc + Bank mới) đáp ứng yêu cầu tới đâu, Claude đánh giá lúc thống kê; không so với CV từng job
+  var LV = { ok: ['Mạnh', 'dg'], half: ['Yếu', 'dy'], miss: ['Chưa có', 'dr'] };
   var rows = (g.demand || []).map(function (d) {
     var js = d.jobs.filter(keep), req = js.filter(function (j) { return j.req; }).length;
-    var cov = js.length ? js.reduce(function (n, j) { return n + (val[j.match] || 0); }, 0) / js.length : 0;
-    return { d: d, js: js, req: req, cov: cov, lv: cov >= 0.75 ? ['Mạnh', 'dg'] : cov >= 0.35 ? ['Yếu', 'dy'] : ['Chưa có', 'dr'] };
-  }).filter(function (x) { return x.js.length >= 2 && (!demWeak || x.cov < 0.75); }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
+    return { d: d, js: js, req: req, lv: LV[d.kho] || ['?', ''] };
+  }).filter(function (x) { return x.js.length >= 2 && (!demWeak || (x.d.kho && x.d.kho !== 'ok')); }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
   return { rows: rows, total: Object.keys(pool).length };
 }
 function draftTag(dr) {
@@ -102,7 +102,7 @@ function demandHtml(g) {
     h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
       '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(R.total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
   });
-  h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = CV của anh khớp yêu cầu này tới đâu, tính trung bình trên các job trong bộ lọc (✓ khớp rõ, ½ một phần, ✗ chưa có).</p></section>';
+  h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = kho kinh nghiệm (kho gốc + Bank mới) đáp ứng yêu cầu này tới đâu: có bằng chứng rõ / chỉ gần đúng hoặc thiếu quy mô / chưa có. Claude đánh giá mỗi lần cập nhật thống kê.</p></section>';
   return h;
 }
 // Job sẽ được sửa CV khi lưu: có yêu cầu này, chưa ẩn, chưa apply, đang Đã chấm
@@ -118,9 +118,10 @@ function openDemand(tid) {
   var old = $('demSheet'); if (old) old.remove();
   var R = demRows(gapState).rows.filter(function (x) { return x.d.id === tid; })[0], lv = R ? R.lv : ['', ''], dr = d.draft, targets = demTargets(d), dk = 'dem_' + tid;
   var draft = khoDraft[dk] || {}, secs = roleSections();
-  var h = '<div class="fithd"><div class="sheethd"><b>' + esc(d.title) + '</b><span class="note">' + d.jobs.length + ' job yêu cầu' + (lv[0] ? ' · CV khớp: ' + lv[0] : '') + '</span></div><button class="btn sec" type="button" id="demClose">Đóng</button></div>';
+  var h = '<div class="fithd"><div class="sheethd"><b>' + esc(d.title) + '</b><span class="note">' + d.jobs.length + ' job yêu cầu' + (lv[0] && lv[0] !== '?' ? ' · Kho: ' + lv[0] : '') + '</span></div><button class="btn sec" type="button" id="demClose">Đóng</button></div>';
   if ((d.examples || []).length) h += '<div class="plabel">JD viết</div><ul class="gex">' + d.examples.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
-  h += '<div class="plabel">Job yêu cầu</div><div class="djobs">' + d.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + (j.req ? ' · bắt buộc' : '') + ' · ' + ({ ok: '✓', half: '½' }[j.match] || '✗') + '</button>'; }).join('') + '</div>';
+  h += '<div class="plabel">Job yêu cầu</div><div class="djobs">' + d.jobs.map(function (j) { return '<button type="button" data-job="' + esc(j.id) + '">' + esc(j.company || j.title) + (j.req ? ' · bắt buộc' : '') + '</button>'; }).join('') + '</div>' +
+    '<div class="plabel">Kho hiện có</div><p class="note" style="margin:0">' + (d.kho_ref ? esc(d.kho_ref) : 'Chưa có mục nào trong kho đáp ứng yêu cầu này.') + '</p>';
   if (dr && /^(Chờ|Đang viết)$/.test(dr.status)) h += '<p class="note" style="margin-top:14px">Claude đang soạn mục mới cho ' + esc(dr.section) + ', thường mất vài phút. Xong sẽ hiện ở đây để anh duyệt.</p>';
   else if (dr && dr.status === 'Xong') h += '<div class="plabel">Bản Claude soạn (sửa tay được) · ' + esc(dr.section) + '</div><textarea id="demNew" rows="5">' + esc(dr.result) + '</textarea>' +
     (dr.note ? '<p class="note">' + esc(dr.note) + '</p>' : '') +
