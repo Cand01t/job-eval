@@ -236,14 +236,40 @@ function sendKhoEdit(sc, it, ins, btn, done) {
     renderBank(); schedKho();
   }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Gửi Claude viết lại'; });
 }
+// Mục khai mới quá sơ sài → Claude hỏi thêm; anh trả lời thì gửi lại để viết bullet
+function askMore(e) {
+  var qs = String(e.note || '').split(/\n+/).filter(function (q) { return q.trim(); });
+  var pop = document.createElement('div'); pop.id = 'khoPop'; pop.className = 'pop';
+  pop.innerHTML = '<div class="popbox"><h3>Claude cần thêm thông tin</h3><p class="note">' + esc(e.section) + '</p>' +
+    '<div class="plabel">Anh đã khai</div><div class="pold">' + esc(e.text) + '</div>' +
+    '<div class="plabel">Claude hỏi</div><ul class="gex">' + qs.map(function (q) { return '<li>' + esc(q.replace(/^[-•\d.)\s]+/, '')) + '</li>'; }).join('') + '</ul>' +
+    '<div class="plabel">Trả lời</div><textarea id="khoAns" rows="5" placeholder="Trả lời những gì anh nhớ, không cần đủ hết">' + esc(khoDraft['ans:' + e.id] || '') + '</textarea>' +
+    '<div class="row"><button class="btn" id="khoSend">Gửi Claude viết</button><button class="btn sec" id="khoLater">Để sau</button></div></div>';
+  document.body.appendChild(pop);
+  var closeH = sheetHook(function () { pop.remove(); renderBank(); });
+  $('khoAns').oninput = function () { khoDraft['ans:' + e.id] = this.value; try { localStorage.setItem('khoDraft', JSON.stringify(khoDraft)); } catch (x) {} };
+  $('khoLater').onclick = function () { closeH(); };   // giữ nguyên lời khai trong kho, chạm vào mục để trả lời sau
+  $('khoSend').onclick = function () {
+    var b = this, val = $('khoAns').value.trim();
+    if (val.length < 5) { toast('Trả lời rõ hơn một chút'); return; }
+    b.disabled = true; b.textContent = 'Đang gửi...';
+    api('answerKhoEdit', e.id, val).then(function (r) {
+      delete khoDraft['ans:' + e.id]; try { localStorage.setItem('khoDraft', JSON.stringify(khoDraft)); } catch (x) {}
+      bankState.edits = bankState.edits.filter(function (y) { return y.id !== e.id; }).concat([{ id: r.id, text: e.text, section: e.section, src: e.src, instruction: KHAI_MOI, status: 'Chờ', result: '', note: '' }]);
+      saveBank(); closeH(); schedKho(); toast('Đã gửi, Claude đang viết thành bullet');
+    }).catch(function (er) { toast(er.message); b.disabled = false; b.textContent = 'Gửi Claude viết'; });
+  };
+}
 // Bản viết lại xong → popup so sánh, OK thì lưu đè
-function showKhoResult() {
-  var e = (bankState.edits || []).filter(function (x) { return (x.status === 'Xong' || x.status === 'Lỗi') && !khoShown[x.id]; })[0];
+var KHAI_MOI = '[Khai mới] Viết thành bullet CV. Quá sơ sài thì hỏi thêm.';
+function showKhoResult(pick) {
+  var e = pick || (bankState.edits || []).filter(function (x) { return /^(Xong|Lỗi|Cần thêm)$/.test(x.status) && !khoShown[x.id]; })[0];
+  if (e && e.status === 'Cần thêm') { if (document.getElementById('khoPop')) return; khoShown[e.id] = 1; return askMore(e); }
   if (!e || document.getElementById('khoPop')) return;
   khoShown[e.id] = 1;
   var ok = e.status === 'Xong', pop = document.createElement('div'); pop.id = 'khoPop'; pop.className = 'pop';
-  pop.innerHTML = '<div class="popbox"><h3>' + (ok ? 'Claude đã viết lại' : 'Claude chưa viết lại được') + '</h3><p class="note">' + esc(e.section) + ' · hướng dẫn: ' + esc(e.instruction) + '</p>' +
-    '<div class="plabel">Bản cũ</div><div class="pold">' + esc(e.text) + '</div>' +
+  pop.innerHTML = '<div class="popbox"><h3>' + (ok ? (/^\[Khai mới\]/.test(e.instruction || '') ? 'Claude đã viết thành bullet' : 'Claude đã viết lại') : 'Claude chưa viết lại được') + '</h3><p class="note">' + esc(e.section) + (/^\[Khai mới\]/.test(e.instruction || '') ? ' · mục anh vừa khai' : ' · hướng dẫn: ' + esc(e.instruction)) + '</p>' +
+    '<div class="plabel">' + (/^\[Khai mới\]/.test(e.instruction || '') ? 'Anh đã khai' : 'Bản cũ') + '</div><div class="pold">' + esc(e.text) + '</div>' +
     (ok ? '<div class="plabel">Bản mới (sửa tay được)</div><textarea id="khoNew" rows="6">' + esc(e.result) + '</textarea>' : '') +
     (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') +
     '<div class="row">' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '<button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button></div></div>';
@@ -285,7 +311,7 @@ function renderBank() {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
         return '<li class="bitem" data-k="' + key + '">' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + fd(it.date) : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
-          (busy ? '<span class="bwait">Claude đang viết lại…</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
+          (busy ? '<span class="bwait">Claude đang viết lại…</span>' : ed && ed.status === 'Cần thêm' ? '<span class="bwait">Claude cần anh trả lời thêm, chạm để xem</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
       }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
   });
   var el = $('bank'); el.innerHTML = h;
@@ -301,8 +327,10 @@ function renderBank() {
           if (val.trim().length < 10) { toast('Viết rõ hơn một chút: việc gì, quy mô, kết quả'); return; }
           btn.disabled = true; btn.textContent = 'Đang lưu...';
           api('addBankItem', { section: sc.name, text: val.trim() }).then(function (r) {
-            sc.items.push(r.item); bankState.added = (bankState.added || 0) + 1; saveBank(); done(); renderBank();
-            toast('Đã lưu vào kho. Chạm vào đây nếu muốn Claude viết lại thành bullet', function () { openRewrite(sc, r.item); });
+            sc.items.push(r.item); bankState.added = (bankState.added || 0) + 1;
+            if (r.edit) bankState.edits = (bankState.edits || []).concat([{ id: r.edit.id, text: r.item.text, section: sc.name, src: 'Bank mới', instruction: KHAI_MOI, status: 'Chờ', result: '', note: '' }]);
+            saveBank(); done(); renderBank(); schedKho();
+            toast(r.edit ? 'Đã lưu. Claude đang viết thành bullet cho anh duyệt (vài phút)' : 'Đã lưu vào kho');
           }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Lưu vào kho'; });
         } });
     }
@@ -312,6 +340,7 @@ function renderBank() {
   function openRewrite(sc, it) {
     var ed = editFor(it.text);
     if (ed && /^(Chờ|Đang viết)$/.test(ed.status)) return;
+    if (ed && /^(Cần thêm|Xong)$/.test(ed.status)) { delete khoShown[ed.id]; return showKhoResult(ed); }
     khoSheet({ title: 'Nhờ Claude viết lại', sub: sc.name, orig: it.text, label: 'Muốn Claude viết lại thế nào?', go: 'Gửi Claude viết lại', dk: it.text,
       ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…',
       send: function (val, btn, done) { sendKhoEdit(sc, it, val, btn, done); } });
