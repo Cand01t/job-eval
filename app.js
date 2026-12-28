@@ -98,7 +98,7 @@ function demandHtml(g) {
   h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + R.total + ' job · xếp theo số job có yêu cầu, rồi tới số job ghi là bắt buộc / việc chính. Chạm vào một yêu cầu để xem chi tiết và khai thêm kinh nghiệm.</p>';
   R.rows.forEach(function (x) {
     h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
-      '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(R.total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
+      (x.d.suggest && x.d.suggest.gap ? '<p class="dgap">' + esc(x.d.suggest.gap) + '</p>' : '') + '<small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
   });
   h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = kho kinh nghiệm (kho gốc + Bank mới) đáp ứng yêu cầu này tới đâu: có bằng chứng rõ / chỉ gần đúng hoặc thiếu quy mô / chưa có. Claude đánh giá mỗi lần cập nhật thống kê.</p></section>';
   return h;
