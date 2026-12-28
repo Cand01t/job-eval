@@ -137,7 +137,7 @@ function openDemand(tid) {
       '<div class="plabel">Thông tin thật</div><textarea id="demAns" rows="5" placeholder="Việc gì, ở đâu, quy mô, con số, kết quả">' + esc(draft.text || '') + '</textarea>' +
       '<div class="sheetft"><button class="btn" type="button" id="demGo">Nhờ Claude soạn</button></div>';
   }
-  var sh = document.createElement('div'); sh.id = 'demSheet'; sh.className = 'sheet'; sh.innerHTML = h;
+  var sh = document.createElement('div'); sh.id = 'demSheet'; sh.className = old ? 'sheet' : 'sheet sin'; sh.innerHTML = h;
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
   var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
   $('demClose').onclick = function () { close(); };
@@ -206,7 +206,7 @@ function saveKhoDraft() { try { localStorage.setItem('khoDraft', JSON.stringify(
 /* Trình sửa phủ kín màn hình: che danh sách + thanh tab để không chạm nhầm khi bàn phím bật */
 function khoSheet(o) {
   if ($('khoSheet')) return;
-  var sh = document.createElement('div'); sh.id = 'khoSheet'; sh.className = 'sheet';
+  var sh = document.createElement('div'); sh.id = 'khoSheet'; sh.className = 'sheet sin';
   sh.innerHTML = '<div class="sheethd"><b>' + esc(o.title) + '</b><span class="note">' + esc(o.sub) + '</span></div>' +
     (o.orig ? '<div class="plabel">Nội dung hiện tại</div><div class="pold">' + esc(o.orig) + '</div>' : '') +
     '<div class="plabel">' + esc(o.label) + '</div><textarea id="khoTa" rows="6" placeholder="' + esc(o.ph) + '">' + esc(khoDraft[o.dk] || '') + '</textarea>' +
@@ -610,7 +610,7 @@ var FIT_GROUPS = [['required', 'Yêu cầu (40% job fit)', 'Required'], ['duties
 var fitSheet = null;
 function openFit() {
   if (!fitSheet || $('fitSheet')) return;
-  var sh = document.createElement('div'); sh.id = 'fitSheet'; sh.className = 'sheet fit';
+  var sh = document.createElement('div'); sh.id = 'fitSheet'; sh.className = 'sheet fit sin';
   sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>' + esc(fitSheet.title) + '</b><span class="note">' + fitSheet.sub + '</span></div><button class="btn sec" type="button" id="fitClose">Đóng</button></div>' + fitSheet.html;
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
   var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });

@@ -13,7 +13,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.38.2'; // build 97
+var APP_VERSION = '1.38.3'; // build 98
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -82,7 +82,11 @@ body.enter :is(#detail,#gaps,#bank,#list) > :nth-child(1) { animation-delay:.02s
 body.enter :is(#detail,#gaps,#bank,#list) > :nth-child(3) { animation-delay:.12s } body.enter :is(#detail,#gaps,#bank,#list) > :nth-child(4) { animation-delay:.17s }
 body.enter :is(#detail,#gaps,#bank,#list) > :nth-child(5) { animation-delay:.22s } body.enter :is(#detail,#gaps,#bank,#list) > :nth-child(n+6) { animation-delay:.27s }
 @keyframes rise { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
-@media (prefers-reduced-motion: reduce) { body.enter * { animation:none !important } }
+@keyframes sheetin { from { opacity:0; transform:translateY(24px) } to { opacity:1; transform:none } }
+.sheet.sin { animation:sheetin .34s cubic-bezier(.2,.7,.2,1) both }
+.sheet.sin > * { animation:rise .5s cubic-bezier(.2,.7,.2,1) both } .sheet.sin > :nth-child(1) { animation-delay:.04s } .sheet.sin > :nth-child(2) { animation-delay:.09s } .sheet.sin > :nth-child(3) { animation-delay:.14s } .sheet.sin > :nth-child(4) { animation-delay:.19s } .sheet.sin > :nth-child(5) { animation-delay:.24s } .sheet.sin > :nth-child(n+6) { animation-delay:.28s }
+.sheet.sin > .fithd, .sheet.sin > .sheetft { animation:none }
+@media (prefers-reduced-motion: reduce) { body.enter *, .sheet.sin, .sheet.sin > * { animation:none !important } }
 .fitopen{display:flex;align-items:center;gap:8px;cursor:pointer}.fitopen h3{margin:0;flex:1}.fitopen .tot{font-weight:800}.fitopen::after{content:"›";color:var(--mute);font-size:20px;line-height:1}
 .fithd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;position:sticky;top:-16px;background:var(--bg);padding:16px 0 8px;margin-top:-16px;z-index:1}.sheet.fit table{margin-top:0}.fithd .btn{flex:none;width:auto;min-height:0;padding:8px 16px;font-size:14px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;background:var(--line);border-radius:10px;padding:3px}.seg button{border:0;background:transparent;padding:8px;border-radius:8px;font:600 14px var(--sans);color:var(--mute);cursor:pointer}.seg button.on{background:var(--card);color:var(--ink)}
