@@ -100,7 +100,7 @@ function demandHtml(g) {
     h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
       (x.d.suggest && x.d.suggest.gap ? '<p class="dgap">' + esc(x.d.suggest.gap) + '</p>' : '') + '<small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
   });
-  h += '<p class="note" style="margin-top:10px">Mạnh / Yếu / Chưa có = kho kinh nghiệm (kho gốc + Bank mới) đáp ứng yêu cầu này tới đâu: có bằng chứng rõ / chỉ gần đúng hoặc thiếu quy mô / chưa có. Claude đánh giá mỗi lần cập nhật thống kê.</p></section>';
+  h += '</section>';
   return h;
 }
 // Job sẽ được sửa CV khi lưu: có yêu cầu này, chưa ẩn, chưa apply, đang Đã chấm
