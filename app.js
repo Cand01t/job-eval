@@ -130,6 +130,10 @@ function openDemand(tid) {
     if (dr && dr.status === 'Lỗi') h += '<p class="note" style="margin-top:14px;color:var(--bad)">Lần trước Claude chưa soạn được: ' + esc(dr.note || 'lỗi') + '</p>';
     h += '<div class="plabel">Lưu vào đâu trong kho</div><select id="demSec" class="stsel">' + (secs.length ? '' : '<option value="">Đang tải danh sách vai trò…</option>') +
       secs.map(function (n) { return '<option' + (draft.sec === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+      // Claude gợi ý (soạn lúc cập nhật thống kê, chỉ cho nhóm Yếu / Chưa có): JD đòi gì, kho có gì, nên kể từ đâu
+      (d.suggest ? '<div class="sugbox"><div class="plabel" style="margin-top:0">JD đòi hỏi</div><p class="note" style="margin:0">' + esc(d.suggest.jd || '') + '</p>' +
+        '<div class="plabel">Kho đang có</div><p class="note" style="margin:0">' + esc(d.suggest.kho || '') + '</p>' +
+        ((d.suggest.angles || []).length ? '<div class="plabel">Gợi ý:</div><ul class="gex">' + d.suggest.angles.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>' : '') +
       '<div class="plabel">Thông tin thật</div><textarea id="demAns" rows="5" placeholder="Việc gì, ở đâu, quy mô, con số, kết quả">' + esc(draft.text || '') + '</textarea>' +
       '<div class="sheetft"><button class="btn" type="button" id="demGo">Nhờ Claude soạn</button></div>';
   }
