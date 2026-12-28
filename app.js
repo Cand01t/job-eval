@@ -81,7 +81,7 @@ function demRows(g) {
   var rows = (g.demand || []).map(function (d) {
     var js = d.jobs.filter(keep), req = js.filter(function (j) { return j.req; }).length;
     return { d: d, js: js, req: req, lv: LV[d.kho] || ['?', ''] };
-  }).filter(function (x) { return x.js.length >= 2 && (!demWeak || (x.d.kho && x.d.kho !== 'ok')); }).sort(function (a, b) { return b.req - a.req || b.js.length - a.js.length; });
+  }).filter(function (x) { return x.js.length >= 2 && (!demWeak || (x.d.kho && x.d.kho !== 'ok')); }).sort(function (a, b) { return b.js.length - a.js.length || b.req - a.req; });   // tổng số job trước, bằng nhau mới tới số job bắt buộc / việc chính
   return { rows: rows, total: Object.keys(pool).length };
 }
 function draftTag(dr) {
@@ -95,7 +95,7 @@ function demandHtml(g) {
   if (!(g.demand || []).length) return h + '<p class="note">' + (g.updated ? 'Chưa có thống kê nhu cầu. Bấm "Cập nhật thống kê".' : 'Bấm "Cập nhật thống kê" để Claude gom yêu cầu của các JD.') + '</p>';
   var R = demRows(g);
   if (!R.rows.length) return h + '<p class="note">' + (demWeak ? 'Không còn yêu cầu nào Yếu / Chưa có.' : 'Chưa có yêu cầu nào xuất hiện ở từ 2 job trở lên.') + '</p>';
-  h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + R.total + ' job · xếp theo số job ghi là bắt buộc / việc chính. Chạm vào một yêu cầu để xem chi tiết và khai thêm kinh nghiệm.</p>';
+  h += '<section class="card dcard"><p class="note" style="margin:0 0 4px">' + R.total + ' job · xếp theo số job có yêu cầu, rồi tới số job ghi là bắt buộc / việc chính. Chạm vào một yêu cầu để xem chi tiết và khai thêm kinh nghiệm.</p>';
   R.rows.forEach(function (x) {
     h += '<div class="drow" role="button" tabindex="0" data-d="' + esc(x.d.id) + '"><div class="dt"><span>' + esc(x.d.title) + '</span><span class="dlv ' + x.lv[1] + '">' + x.lv[0] + '</span></div>' +
       '<div class="dbar"><i style="width:' + Math.round(x.js.length / Math.max(R.total, 1) * 100) + '%"></i></div><small>' + x.js.length + '/' + R.total + ' job · ' + x.req + ' bắt buộc</small>' + draftTag(x.d.draft) + '</div>';
