@@ -244,7 +244,7 @@ function askMore(e) {
     '<div class="plabel">Anh đã khai</div><div class="pold">' + esc(e.text) + '</div>' +
     '<div class="plabel">Claude hỏi</div><ul class="gex">' + qs.map(function (q) { return '<li>' + esc(q.replace(/^[-•\d.)\s]+/, '')) + '</li>'; }).join('') + '</ul>' +
     '<div class="plabel">Trả lời</div><textarea id="khoAns" rows="5" placeholder="Trả lời những gì anh nhớ, không cần đủ hết">' + esc(khoDraft['ans:' + e.id] || '') + '</textarea>' +
-    '<div class="row"><button class="btn" id="khoSend">Gửi Claude viết</button><button class="btn sec" id="khoLater">Để sau</button></div></div>';
+    '<div class="row"><button class="btn sec" id="khoLater">Để sau</button><button class="btn" id="khoSend">Gửi Claude viết</button></div></div>';
   document.body.appendChild(pop);
   var closeH = sheetHook(function () { pop.remove(); renderBank(); });
   $('khoAns').oninput = function () { khoDraft['ans:' + e.id] = this.value; try { localStorage.setItem('khoDraft', JSON.stringify(khoDraft)); } catch (x) {} };
@@ -272,7 +272,7 @@ function showKhoResult(pick) {
     '<div class="plabel">' + (/^\[Khai mới\]/.test(e.instruction || '') ? 'Anh đã khai' : 'Bản cũ') + '</div><div class="pold">' + esc(e.text) + '</div>' +
     (ok ? '<div class="plabel">Bản mới (sửa tay được)</div><textarea id="khoNew" rows="6">' + esc(e.result) + '</textarea>' : '') +
     (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') +
-    '<div class="row">' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '<button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button></div></div>';
+    '<div class="row"><button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button>' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '</div></div>';
   document.body.appendChild(pop);
   var again = false, closeH = sheetHook(function () { pop.remove(); bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); renderBank(); if (again) setTimeout(showKhoResult, 350); });
   function close(done) { again = !!done; closeH(); }
