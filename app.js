@@ -302,17 +302,20 @@ function renderBank() {
           btn.disabled = true; btn.textContent = 'Đang lưu...';
           api('addBankItem', { section: sc.name, text: val.trim() }).then(function (r) {
             sc.items.push(r.item); bankState.added = (bankState.added || 0) + 1; saveBank(); done(); renderBank();
-            toast('Đã lưu vào kho. Chạm vào mục đó nếu muốn Claude viết lại thành bullet');
+            toast('Đã lưu vào kho. Chạm vào đây nếu muốn Claude viết lại thành bullet', function () { openRewrite(sc, r.item); });
           }).catch(function (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Lưu vào kho'; });
         } });
     }
     var li = t.closest('li.bitem'); if (!li) return;
-    var o = itemOf(li.getAttribute('data-k')), ed = editFor(o.it.text);
-    if (ed && /^(Chờ|Đang viết)$/.test(ed.status)) return;
-    khoSheet({ title: 'Nhờ Claude viết lại', sub: o.sc.name, orig: o.it.text, label: 'Muốn Claude viết lại thế nào?', go: 'Gửi Claude viết lại', dk: o.it.text,
-      ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…',
-      send: function (val, btn, done) { sendKhoEdit(o.sc, o.it, val, btn, done); } });
+    var o = itemOf(li.getAttribute('data-k')); openRewrite(o.sc, o.it);
   };
+  function openRewrite(sc, it) {
+    var ed = editFor(it.text);
+    if (ed && /^(Chờ|Đang viết)$/.test(ed.status)) return;
+    khoSheet({ title: 'Nhờ Claude viết lại', sub: sc.name, orig: it.text, label: 'Muốn Claude viết lại thế nào?', go: 'Gửi Claude viết lại', dk: it.text,
+      ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…',
+      send: function (val, btn, done) { sendKhoEdit(sc, it, val, btn, done); } });
+  }
 }
 
 document.addEventListener('focusin', function (e) { if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) document.body.classList.add('typing'); });
@@ -356,7 +359,11 @@ function schedule() {
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(true); else clearTimeout(pollTimer); });
 
-function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 3500); }
+function toast(msg, act) {   // act: hàm chạy khi chạm vào thông báo (thông báo chỉ bấm được khi có act)
+  var t = $('toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('act', !!act);
+  t.onclick = act ? function () { t.classList.remove('on', 'act'); t.onclick = null; act(); } : null;
+  clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.classList.remove('on', 'act'); t.onclick = null; }, act ? 6000 : 3500);
+}
 
 // Ngày hiển thị dạng dd-mm-yyyy (dữ liệu trong sheet vẫn yyyy-mm-dd)
 function fd(s) { return String(s == null ? '' : s).replace(/(\d{4})-(\d{1,2})-(\d{1,2})/g, function (m, y, mo, d) { return ('0' + d).slice(-2) + '-' + ('0' + mo).slice(-2) + '-' + y; }); }
