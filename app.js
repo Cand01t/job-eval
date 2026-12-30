@@ -484,13 +484,16 @@ function topActions(x) {
     '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
     (rescoring(x) ? '<button class="btn sec" type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
   if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
-  if (busy) h += '<p class="note">Claude đang viết cover letter từ JD và CV v' + esc(c.v) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
+  if (busy) h += '<p class="note">' + (c.fb ? 'Claude đang sửa cover letter theo góp ý của anh' : 'Claude đang viết cover letter từ JD và CV v' + esc(c.v)) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
   if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(fd(c.at)) : '') + ')</small></summary>' +
-    '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button></details>';
+    '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button>' +
+    '<div class="cfb"><label for="coverFb">Góp ý cho Claude sửa thư</label><textarea id="coverFb" rows="3" placeholder="Ví dụ: mở đầu bằng chuyện rebrand, bớt số liệu, giọng ấm hơn, ngắn lại còn 250 từ…">' + esc(coverFb[x.id] || '') + '</textarea>' +
+    '<button class="btn sec" type="button" id="coverFbGo">Gửi Claude sửa thư</button></div></details>';
   return h;
 }
-var coverOpen = {};
+var coverOpen = {}, coverFb = {};
+try { coverFb = JSON.parse(localStorage.getItem('coverFb') || '{}'); } catch (e) {}
 document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('cover')) coverOpen[d.getAttribute('data-id')] = d.open; }, true);
 function wireTop(x) {
   var b = $('coverBtn');
@@ -523,6 +526,19 @@ function wireTop(x) {
       toast(r.fire && !r.fire.ok ? 'Đã xếp chấm lại. Chưa gọi được Claude ngay, app tự gọi lại sau ít phút' : 'Đã xếp chấm lại job này theo skill mới nhất');
       refresh(true);
     }).catch(function (e) { toast(e.message); render(); });
+  };
+  var fbT = $('coverFb'), fbB = $('coverFbGo');
+  if (fbT) fbT.oninput = function () { coverFb[x.id] = this.value; try { localStorage.setItem('coverFb', JSON.stringify(coverFb)); } catch (e) {} };
+  if (fbB) fbB.onclick = function () {
+    var val = fbT.value.trim();
+    if (val.length < 5) { toast('Góp ý rõ hơn một chút'); return; }
+    fbB.disabled = true; fbB.textContent = 'Đang gửi...';
+    api('requestCover', x.id, val).then(function (r) {
+      delete coverFb[x.id]; try { localStorage.setItem('coverFb', JSON.stringify(coverFb)); } catch (e) {}
+      x.cover = r.cover; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+      toast(r.fire && !r.fire.ok ? 'Đã xếp hàng, nhưng ' + r.fire.error : 'Claude đang sửa thư theo góp ý');
+      render(); clearTimeout(pollTimer); pollTimer = setTimeout(function () { refresh(true); }, 60000);
+    }).catch(function (e) { toast(e.message); fbB.disabled = false; fbB.textContent = 'Gửi Claude sửa thư'; });
   };
   var cp = $('coverCopy');
   if (cp) cp.onclick = function () {
