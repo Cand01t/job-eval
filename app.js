@@ -325,11 +325,11 @@ function renderBank() {
     (b.added ? ' và ' + b.added + ' mục anh khai thêm (đánh dấu "Mới khai")' : ' và các mục anh khai thêm ở tab Bank mới') + '. Chạm vào một mục để nhờ Claude viết lại.</p></section>';
   if (!b.loaded) h += '<p class="note">Đang tải…</p>';
   b.sections.forEach(function (sc, i) {
-    var nNew = sc.items.filter(function (it) { return it.src === 'Bank mới'; }).length;
-    h += '<details class="card bsec" data-i="' + i + '"' + (bankOpen[sc.name] ? ' open' : '') + '><summary><span>' + esc(sc.name) + (nNew ? ' <span class="bnew">+' + nNew + ' mới</span>' : '') + '</span><span class="gcount">' + sc.items.length + '</span></summary><ul class="bitems">' +
+    var nNew = sc.items.filter(function (it) { return it.src === 'Bank mới' && it.state === 'raw'; }).length;
+    h += '<details class="card bsec" data-i="' + i + '"' + (bankOpen[sc.name] ? ' open' : '') + '><summary><span>' + esc(sc.name) + (nNew ? ' <span class="bnew">' + nNew + ' chưa viết</span>' : '') + '</span><span class="gcount">' + sc.items.length + '</span></summary><ul class="bitems">' +
       sc.items.map(function (it, j) {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
-        return '<li class="bitem' + (it.sig ? ' sig' : '') + '" data-k="' + key + '">' + (it.sig ? '<span class="bsig">★ Dấu ấn</span>' : '') + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
+        return '<li class="bitem' + (it.sig ? ' sig' : '') + '" data-k="' + key + '">' + (it.sig ? '<span class="bsig">★ Dấu ấn</span>' : '') + (isNew ? (it.state === 'guide' ? '<span class="bnew bguide">Chỉ dẫn cho skill</span>' : it.state === 'done' ? '<span class="bnew bdone">Đã viết' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '<span class="bnew">Chưa viết' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>') : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + fd(it.date) : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
           (busy ? '<span class="bwait">Claude đang viết lại…</span>' : ed && ed.status === 'Cần thêm' ? '<span class="bwait">Claude cần anh trả lời thêm, chạm để xem</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
       }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
