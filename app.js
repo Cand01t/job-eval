@@ -294,8 +294,9 @@ function showKhoResult(pick) {
     (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') +
     '<div class="row"><button class="btn sec" id="khoNo">' + (ok ? 'Bỏ' : 'Đóng') + '</button>' + (ok ? '<button class="btn" id="khoOk">OK, lưu đè</button>' : '<button class="btn" id="khoRetry">Thử lại</button>') + '</div></div>';
   document.body.appendChild(pop);
-  var again = false, closeH = sheetHook(function () { pop.remove(); bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); renderBank(); if (again) setTimeout(showKhoResult, 350); });
-  function close(done) { again = !!done; closeH(); }
+  // Đóng bằng nút Back (chưa chọn OK hay Bỏ): giữ bản viết trong danh sách để duyệt sau, không mất
+  var again = false, decided = false, closeH = sheetHook(function () { pop.remove(); if (decided) { bankState.edits = bankState.edits.filter(function (x) { return x.id !== e.id; }); saveBank(); } renderBank(); if (again) setTimeout(showKhoResult, 350); });
+  function close(done) { again = !!done; decided = true; closeH(); }
   $('khoNo').onclick = function () { api('rejectKhoEdit', e.id).catch(function () {}); close(true); };
   if (!ok) $('khoRetry').onclick = function () {
     var b = this; b.disabled = true; b.textContent = 'Đang gửi...';
@@ -306,7 +307,7 @@ function showKhoResult(pick) {
   if (ok) $('khoOk').onclick = function () {
     var b = this, val = $('khoNew').value.trim(); b.disabled = true; b.textContent = 'Đang lưu...';
     api('acceptKhoEdit', e.id, val).then(function (r) {
-      bankState.sections.forEach(function (sc) { sc.items.forEach(function (it) { if (it.text === e.text) it.text = r.text; }); });
+      bankState.sections.forEach(function (sc) { sc.items.forEach(function (it) { if (it.text === e.text) { it.text = r.text; if (it.src === 'Bank mới') it.state = 'done'; } }); });
       toast(r.saved === 'Kho' ? 'Đã lưu. Skill sẽ dùng bản mới từ lần chấm tới' : 'Đã lưu vào Bank mới');
       close(true);
     }).catch(function (er) { toast(er.message); b.disabled = false; b.textContent = 'OK, lưu đè'; });
@@ -322,19 +323,22 @@ function loadBank() {
 function renderBank() {
   var b = bankState;
   var h = '<section class="card"><div class="hd"><h3>Kho kinh nghiệm</h3></div><p class="note">Toàn bộ kinh nghiệm Claude dùng khi viết CV: kho trong skill' +
-    (b.added ? ' và ' + b.added + ' mục anh khai thêm (đánh dấu "Mới khai")' : ' và các mục anh khai thêm ở tab Bank mới') + '. Chạm vào một mục để nhờ Claude viết lại.</p></section>';
+    (b.added ? ' và ' + b.added + ' mục anh khai thêm' : ' và các mục anh khai thêm ở tab Bank mới') + '. Chạm vào một mục để nhờ Claude viết lại.</p>' +
+    (function () { var n = (b.edits || []).filter(function (x) { return /^(Xong|Cần thêm)$/.test(x.status); }).length;
+      return n ? '<button type="button" class="btn" id="khoReview">Duyệt ' + n + ' bản Claude đã viết</button>' : ''; })() + '</section>';
   if (!b.loaded) h += '<p class="note">Đang tải…</p>';
   b.sections.forEach(function (sc, i) {
-    var nNew = sc.items.filter(function (it) { return it.src === 'Bank mới' && it.state === 'raw'; }).length;
+    var nNew = sc.items.filter(function (it) { var e = editFor(it.text); return it.src === 'Bank mới' && it.state === 'raw' && !(e && /^(Xong|Chờ|Đang viết|Cần thêm)$/.test(e.status)); }).length;
     h += '<details class="card bsec" data-i="' + i + '"' + (bankOpen[sc.name] ? ' open' : '') + '><summary><span>' + esc(sc.name) + (nNew ? ' <span class="bnew">' + nNew + ' chưa viết</span>' : '') + '</span><span class="gcount">' + sc.items.length + '</span></summary><ul class="bitems">' +
       sc.items.map(function (it, j) {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
-        return '<li class="bitem' + (it.sig ? ' sig' : '') + '" data-k="' + key + '">' + (it.sig ? '<span class="bsig">★ Dấu ấn</span>' : '') + (isNew ? (it.state === 'guide' ? '<span class="bnew bguide">Chỉ dẫn cho skill</span>' : it.state === 'done' ? '<span class="bnew bdone">Đã viết' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '<span class="bnew">Chưa viết' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>') : '') + esc(it.text) +
+        return '<li class="bitem' + (it.sig ? ' sig' : '') + '" data-k="' + key + '">' + (it.sig ? '<span class="bsig">★ Dấu ấn</span>' : '') + (isNew ? (it.state === 'guide' ? '<span class="bnew bguide">Chỉ dẫn cho skill</span>' : it.state === 'done' ? '<span class="bnew bdone">Đã viết' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '<span class="bnew">' + (ed && ed.status === 'Xong' ? 'Chờ duyệt' : 'Chưa viết') + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>') : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + fd(it.date) : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
-          (busy ? '<span class="bwait">Claude đang viết lại…</span>' : ed && ed.status === 'Cần thêm' ? '<span class="bwait">Claude cần anh trả lời thêm, chạm để xem</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
+          (busy ? '<span class="bwait">Claude đang viết lại…</span>' : ed && ed.status === 'Xong' ? '<span class="bwait">Claude đã viết xong, chạm để duyệt</span>' : ed && ed.status === 'Cần thêm' ? '<span class="bwait">Claude cần anh trả lời thêm, chạm để xem</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
       }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
   });
   var el = $('bank'); el.innerHTML = h;
+  if ($('khoReview')) $('khoReview').onclick = function () { khoShown = {}; showKhoResult(); };
   [].forEach.call(el.querySelectorAll('details.bsec'), function (d) { d.ontoggle = function () { bankOpen[b.sections[+d.getAttribute('data-i')].name] = d.open; }; });
   function itemOf(key) { var p = key.split(':'), sc = b.sections[+p[0]]; return { sc: sc, it: sc.items[+p[1]] }; }
   el.onclick = function (ev) {
