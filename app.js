@@ -221,6 +221,7 @@ function khoSheet(o) {
   var sh = document.createElement('div'); sh.id = 'khoSheet'; sh.className = 'sheet sin';
   sh.innerHTML = '<div class="sheethd"><b>' + esc(o.title) + '</b><span class="note">' + esc(o.sub) + '</span></div>' +
     (o.orig ? '<div class="plabel">Nội dung hiện tại</div><div class="pold">' + esc(o.orig) + '</div>' : '') +
+    (o.sig ? '<button type="button" class="sigbtn' + (o.sig.on ? ' on' : '') + '" id="khoSig">' + (o.sig.on ? '★ Dấu ấn · chạm để bỏ' : '☆ Đặt làm dấu ấn') + '</button><p class="note">Dấu ấn: mục CV nào cũng nên có để anh nổi bật. Mỗi CV dùng ít nhất 2 mục dấu ấn. Nên giữ 4–6 mục.</p>' : '') +
     '<div class="plabel">' + esc(o.label) + '</div><textarea id="khoTa" rows="6" placeholder="' + esc(o.ph) + '">' + esc(khoDraft[o.dk] || '') + '</textarea>' +
     '<div class="sheetft"><button class="btn sec" id="khoCancel">Huỷ</button><button class="btn" id="khoGo">' + esc(o.go) + '</button></div>';
   document.body.appendChild(sh); document.body.classList.add('sheetopen');
@@ -228,6 +229,13 @@ function khoSheet(o) {
   ta.oninput = function () { if (ta.value.trim()) khoDraft[o.dk] = ta.value; else delete khoDraft[o.dk]; saveKhoDraft(); };
   var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); if (tab === 'bank' && !openId) renderBank(); });
   $('khoCancel').onclick = function () { close(); };   // nháp vẫn giữ, mở lại là còn
+  if (o.sig) $('khoSig').onclick = function () {
+    var b = this, on = !o.sig.on; b.disabled = true;
+    api('setSignature', o.sig.it.src, o.sig.it.text, on).then(function () {
+      o.sig.it.sig = on; o.sig.on = on; saveBank(); b.disabled = false; b.classList.toggle('on', on);
+      b.textContent = on ? '★ Dấu ấn · chạm để bỏ' : '☆ Đặt làm dấu ấn'; toast(on ? 'Đã đặt làm dấu ấn' : 'Đã bỏ dấu ấn');
+    }).catch(function (e) { b.disabled = false; toast(e.message); });
+  };
   $('khoGo').onclick = function () { o.send(ta.value, this, function () { delete khoDraft[o.dk]; saveKhoDraft(); close(); }); };
   setTimeout(function () { ta.focus(); }, 50);
 }
@@ -321,7 +329,7 @@ function renderBank() {
     h += '<details class="card bsec" data-i="' + i + '"' + (bankOpen[sc.name] ? ' open' : '') + '><summary><span>' + esc(sc.name) + (nNew ? ' <span class="bnew">+' + nNew + ' mới</span>' : '') + '</span><span class="gcount">' + sc.items.length + '</span></summary><ul class="bitems">' +
       sc.items.map(function (it, j) {
         var isNew = it.src === 'Bank mới', key = i + ':' + j, ed = editFor(it.text), busy = ed && /^(Chờ|Đang viết)$/.test(ed.status);
-        return '<li class="bitem" data-k="' + key + '">' + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
+        return '<li class="bitem' + (it.sig ? ' sig' : '') + '" data-k="' + key + '">' + (it.sig ? '<span class="bsig">★ Dấu ấn</span>' : '') + (isNew ? '<span class="bnew">Mới khai' + (it.type && it.type !== 'Mới' ? ' · ' + esc(it.type) : '') + '</span>' : '') + esc(it.text) +
           '<span class="bmeta">' + esc(it.kind) + ' · ' + esc(isNew ? 'Bank mới' + (it.date ? ', ' + fd(it.date) : '') : it.src) + (it.ref ? ' · bổ sung cho: ' + esc(it.ref) : '') + '</span>' +
           (busy ? '<span class="bwait">Claude đang viết lại…</span>' : ed && ed.status === 'Cần thêm' ? '<span class="bwait">Claude cần anh trả lời thêm, chạm để xem</span>' : khoDraft[it.text] ? '<span class="bwait">Có nháp hướng dẫn chưa gửi</span>' : '') + '</li>';
       }).join('') + (/ — /.test(sc.name) ? '<li class="badd"><button type="button" class="linkbtn" data-addopen="' + i + '">+ Thêm kinh nghiệm mới' + (khoDraft['add:' + sc.name] ? ' (có nháp)' : '') + '</button></li>' : '') + '</ul></details>';
@@ -354,7 +362,7 @@ function renderBank() {
     if (ed && /^(Chờ|Đang viết)$/.test(ed.status)) return;
     if (ed && /^(Cần thêm|Xong)$/.test(ed.status)) { delete khoShown[ed.id]; return showKhoResult(ed); }
     khoSheet({ title: 'Nhờ Claude viết lại', sub: sc.name, orig: it.text, label: 'Muốn Claude viết lại thế nào?', go: 'Gửi Claude viết lại', dk: it.text,
-      ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…',
+      ph: 'Ví dụ: ngắn hơn, nhấn vai trò quản lý, thêm con số 2.000 tiểu thương…', sig: { on: !!it.sig, it: it },
       send: function (val, btn, done) { sendKhoEdit(sc, it, val, btn, done); } });
   }
 }
