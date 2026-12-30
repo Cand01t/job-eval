@@ -14,9 +14,21 @@ function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang ch
 var sortBy = (function () { try { return localStorage.getItem('sortBy') || 'new'; } catch (e) { return 'new'; } })();
 var APPLY_F = ['all', 'chua', 'da'], APPLY_L = { all: 'Tất cả', chua: 'Chưa apply', da: 'Đã apply' };   // lọc theo apply: 3 nấc, bấm để chuyển
 var applyF = (function () { try { var v = localStorage.getItem('applyF') || (localStorage.getItem('onlyNew') === '1' ? 'chua' : 'all'); return APPLY_L[v] ? v : 'all'; } catch (e) { return 'all'; } })();
+var searchQ = '';   // ô tìm kiếm: lọc theo tên vị trí hoặc tên công ty, không phân biệt dấu và hoa thường
+function fold(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+function matchQ(x) { if (!searchQ) return true; var hay = fold((x.title || '') + ' ' + (x.company || '')); return fold(searchQ).split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; }); }
 var JUNIOR_MAX = 4;   // JD đòi trung bình ≤4 năm kinh nghiệm (vd. 2–6 năm = 4) → cờ vàng
 function junior(x) { return x.yearsReq > 0 && x.yearsReq <= JUNIOR_MAX; }
+$('searchIn').oninput = function () { searchQ = this.value.trim(); $('searchBtn').classList.toggle('on', true); render(); };
+$('searchIn').onkeydown = function (e) { if (e.key === 'Enter') this.blur(); };
+$('searchX').onclick = function () { searchQ = ''; $('searchIn').value = ''; $('searchBox').classList.add('hide'); $('searchBtn').classList.remove('on'); render(); };
 $('sortBar').onclick = function (e) {
+  if (e.target.closest && e.target.closest('#searchBtn')) {
+    var bx = $('searchBox'), open = bx.classList.toggle('hide') === false;
+    $('searchBtn').classList.toggle('on', open || !!searchQ);
+    if (open) $('searchIn').focus(); else if (searchQ) { searchQ = ''; $('searchIn').value = ''; render(); }
+    return;
+  }
   if (e.target.id === 'onlyNewBtn') { applyF = APPLY_F[(APPLY_F.indexOf(applyF) + 1) % 3]; try { localStorage.setItem('applyF', applyF); } catch (er) {} render(); return; }
   var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
   sortBy = s; try { localStorage.setItem('sortBy', s); } catch (er) {} render();
@@ -425,7 +437,7 @@ function render() {
   $('gaps').classList.add('hide'); $('rescoreBox').classList.remove('hide');
   $('home').classList.remove('hide');
   $('stopBtn').classList.toggle('hide', !pending());
-  var shown = items.filter(function (x) { return (showHidden || !isHidden(x)) && (applyF === 'all' || (applyF === 'da') === applied(x)); });
+  var shown = items.filter(function (x) { return (showHidden || !isHidden(x)) && (applyF === 'all' || (applyF === 'da') === applied(x)) && matchQ(x); });
   if (sortBy === 'score') {
     // Đã có điểm: cao → thấp; job đang chờ/chấm xếp sau; còn lại (lỗi, bị loại...) cuối cùng
     var rank = function (x) { return x.status === 'Xong' && x.overall !== '' ? 0 : /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status) ? 1 : 2; };
@@ -443,7 +455,7 @@ function render() {
     }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(fd(x.created)) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm">Yêu cầu ' + esc(x.yearsTxt) + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
-  }).join('') : '<p class="note">Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.</p>') +
+  }).join('') : '<p class="note">' + (searchQ ? 'Không có job nào khớp "' + esc(searchQ) + '"' + (applyF !== 'all' || !showHidden ? ' trong bộ lọc đang chọn' : '') + '.' : 'Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.') + '</p>') +
     (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
   if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
   tick();
