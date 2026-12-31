@@ -67,6 +67,18 @@ function ensureTab(t) {
   if (t === 'bank') loadBank();   // mỗi lần mở tab Kho đều tải lại (vẫn hiện bản lưu trên máy trong lúc tải), vì kho có thể đổi ngoài app
   else if (t === 'bank' && (bankState.edits || []).length) loadKhoEdits();
 }
+/* Chạm logo Có Việc ở bất cứ đâu: đóng popup, về tab Hàng đợi */
+document.querySelector('header h1').onclick = function () {
+  var n = 0;
+  while (sheetStack.length && n < 20) { n++; try { sheetStack[sheetStack.length - 1]({ fromPop: true }); } catch (er) { sheetStack.pop(); } }
+  if (n) { ignorePop++; history.go(-n); setTimeout(home, 60); return; }   // bỏ các bước lịch sử của popup rồi mới về danh sách
+  home();
+};
+function home() {
+  if (openId) { openId = null; try { history.replaceState(null, '', location.pathname + location.search); } catch (er) {} }
+  if (tab !== 'queue') { tab = 'queue'; try { localStorage.setItem('tab', 'queue'); } catch (er) {} ensureTab('queue'); }
+  render(); window.scrollTo(0, 0);
+}
 $('tabs').onclick = function (e) {
   var btn = e.target.closest && e.target.closest('button[data-tab]'); if (!btn) return;
   var t = btn.getAttribute('data-tab');
