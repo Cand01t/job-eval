@@ -649,7 +649,7 @@ function renderDetail(x) {
     var gaps = r.residual_gaps || [];
     h += '<div class="card hero2" id="gapOpen" role="button" tabindex="0"><span class="n">' + gaps.length + '</span><div><b>Cải thiện CV</b><small>' + (x.revising ? 'Claude đang sửa theo câu trả lời đã gửi' : gaps.length ? gaps.length + ' câu hỏi gap · trả lời để chấm lại' : 'Không còn gap quan trọng · gửi yêu cầu sửa khác') + '</small></div><span class="chev">›</span></div>';
     var rows = '';
-    if ((r.suggestions || []).length) rows += '<details class="lrow"><summary>Gợi ý tiếp theo<small>' + r.suggestions.length + '</small></summary><ul class="sug">' + r.suggestions.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+    if ((r.suggestions || []).length) h += '<div class="card sugcard"><h3>Gợi ý tiếp theo</h3><ul class="sug">' + r.suggestions.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>';
     if ((r.changes || []).length) rows += '<details class="lrow"><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
     if ((r.bank || []).length) rows += '<details class="lrow"><summary>Đã ghi vào kho kinh nghiệm<small>' + r.bank.length + '</small></summary><ul class="sug">' + r.bank.map(function (b) {
       var upd = /bổ sung/i.test(b.kind || '');
