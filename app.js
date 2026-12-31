@@ -785,11 +785,12 @@ function openCompare(x) {
     var txt = function (arr, ev) { return (ev || []).map(function (k) { return arr[k] ? arr[k].t : ''; }).filter(Boolean).join(' ¶ '); };
     var num = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
     var oldBy = {}; (O.lines || []).forEach(function (l) { oldBy[l.jd] = l; });
-    var secs = { req: ['Yêu cầu', ''], duty: ['Nhiệm vụ chính', ''] }, nrow = 0;
+    var secs = { req: ['Yêu cầu', ''], duty: ['Nhiệm vụ chính', ''], other: ['Số năm và ngành', ''], scope: ['Quy mô', ''] }, nrow = 0, nup = 0;
     (N.lines || []).forEach(function (l) {
       var o = oldBy[l.jd] || {}, a = txt(ob, o.ev), b = txt(nb, l.ev);
       if (a === b && !(o.pts != null && l.pts != null && Math.abs(l.pts - o.pts) >= 0.05)) return;
       var d = wdiff(a, b), dp = o.pts != null && l.pts != null ? l.pts - o.pts : null;
+      if (dp != null && Math.abs(dp) >= 0.05) nup++;
       var cell = function (t, e) { return t ? t.replace(/\s*¶\s*/g, '<br><br>') : '<span class="none">' + e + '</span>'; };
       (secs[l.kind] || (secs[l.kind] = ['Khác', '']))[1] += '<div class="cr"><div class="jd"><b>' + esc(l.jd) + '</b>' + (l.type ? '<span class="w">' + esc(l.type) + '</span>' : '') +
         (dp != null && Math.abs(dp) >= 0.05 ? '<span class="pt' + (dp < 0 ? ' neg' : '') + '">' + (dp > 0 ? '+' : '') + num(dp) + ' điểm</span>' : '') + '</div>' +
@@ -797,15 +798,18 @@ function openCompare(x) {
       nrow++;
     });
     var body = '';
-    ['req', 'duty'].concat(Object.keys(secs).filter(function (k) { return k !== 'req' && k !== 'duty'; })).forEach(function (k) { if (secs[k] && secs[k][1]) body += '<div class="csec">' + secs[k][0] + '</div>' + secs[k][1]; });
+    ['req', 'duty', 'other', 'scope'].concat(Object.keys(secs).filter(function (k) { return ['req', 'duty', 'other', 'scope'].indexOf(k) < 0; })).forEach(function (k) { if (secs[k] && secs[k][1]) body += '<div class="csec">' + secs[k][0] + '</div>' + secs[k][1]; });
     if ((O.summary || '') !== (N.summary || '')) { var ds = wdiff(O.summary || '', N.summary || ''); body += '<div class="csec">Tóm tắt</div><div class="cr"><div class="jd"><b>Summary</b></div><div class="old">' + ds[0] + '</div><div class="nw">' + ds[1] + '</div></div>'; nrow++; }
     var fitc = function (v) { return v !== '' && v != null ? esc(v) + '%' : '–'; };
-    sh.innerHTML = sh.firstChild.outerHTML +
+    var nv = (x.versions || []).filter(function (v) { return +v.v === +c.new.v; })[0] || {}, ch = ((x.result || {}).changes || []);
+    var why = (nv.note ? '<p><b>Ghi chú khi chấm v' + esc(c.new.v) + ':</b> ' + esc(nv.note) + '</p>' : '') + (ch.length ? '<ul>' + ch.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+      (O.est && !nup && +c.new.overall > +c.old.overall ? '<p class="warn">Đối chiếu từng dòng: bằng chứng cho mọi dòng JD giữ nguyên mức khớp giữa hai bản. Điểm tăng không đến từ nội dung mới trong CV mà nhiều khả năng do lần chấm sau đánh giá khác ở phần ngành hoặc quy mô.</p>' : '');
+    sh.innerHTML = sh.firstChild.outerHTML + (why ? '<div class="cwhy"><div class="csec" style="margin-top:0">Vì sao điểm tăng</div>' + why + '</div>' : '') +
       '<p class="note">Chỉ hiện yêu cầu JD có thay đổi. Chữ tô cam là phần mới thêm, chữ gạch là phần đã bỏ.</p>' +
       '<div class="chd"><div>JD</div><div>v' + esc(c.old.v) + ' · ' + esc(Number(c.old.overall).toFixed(1)) + '</div><div class="n">v' + esc(c.new.v) + ' · ' + esc(Number(c.new.overall).toFixed(1)) + '</div></div>' +
       '<div class="chd tot"><div>Job fit</div><div>' + fitc(c.old.fit) + '</div><div class="n">' + fitc(c.new.fit) + '</div></div>' +
       (nrow ? body : '<p class="note">Hai bản không khác nhau ở phần bằng chứng cho JD.</p>') +
-      '<p class="note">v' + esc(c.old.v) + ' là bản gần nhất có điểm thấp hơn bản mới nhất.' + (O.est ? ' Điểm từng dòng của bản cũ không được lưu nên không hiện số điểm tăng.' : '') + '</p>';
+      '<p class="note">v' + esc(c.old.v) + ' là bản gần nhất có điểm thấp hơn bản mới nhất.' + (O.est ? ' Bản cũ không lưu điểm từng dòng: mức khớp của nó do Claude đối chiếu lại, là ước tính.' : '') + '</p>';
     $('cmpClose').onclick = function () { close(); };
   }).catch(function (e) { var p = sh.querySelector('p.note'); if (p) p.textContent = 'Không tải được: ' + (e.message || e); });
 }
