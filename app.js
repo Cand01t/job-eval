@@ -687,6 +687,7 @@ function renderDetail(x) {
   };
   if ($('revRetry')) $('revRetry').onclick = function () { this.disabled = true; act(api('retryRevision', x.id), 'Đã xếp hàng sửa lại'); };
   if ($('retryBtn')) $('retryBtn').onclick = function () { this.disabled = true; act(api('retry', x.id), 'Đã xếp hàng lại'); };
+  if ($('cmpBtn')) $('cmpBtn').onclick = function () { openCompare(x); };
   if ($('delBtn')) $('delBtn').onclick = function (e) { e.preventDefault(); if (confirm('Xoá job này khỏi hàng đợi? (Không ảnh hưởng sheet tracker và file trên Drive)')) { goBack(); act(api('remove', x.id), 'Đã xoá'); } };
 }
 
@@ -743,7 +744,8 @@ function versionsCard(x, r) {
     var sigNote = v.sig && v.sig.length ? '<p class="vsig"><b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') + '</p>' : '';
     var links = sigNote + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
-    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links +
+         (x.cmp && +x.cmp.n === +v.v ? '<button class="cmpbtn" type="button" id="cmpBtn" data-id="' + esc(x.id) + '">So sánh với v' + esc(x.cmp.o) + ' (' + esc(Number(x.cmp.oo).toFixed(1)) + ')</button>' : '') + '</div>';
     else {
       if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
       h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
@@ -753,6 +755,60 @@ function versionsCard(x, r) {
   return h + '</div>';
 }
 var verOpen = {};
+
+/* So sánh CV: 3 cột JD | bản trước lần tăng điểm | bản mới nhất. Dữ liệu từ tab "So sánh CV" (getCompare) */
+function wdiff(a, b) {   // so khớp theo từ (LCS): trả về [phần cũ có đánh dấu xoá, phần mới có đánh dấu thêm]
+  var A = a ? a.split(/\s+/) : [], B = b ? b.split(/\s+/) : [], n = A.length, m = B.length, i, j, L = [];
+  var nz = function (w) { return w.toLowerCase().replace(/[.,;:()]/g, ''); };
+  for (i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = nz(A[i]) === nz(B[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  var oa = [], ob = []; i = 0; j = 0;
+  var wrap = function (arr, tag, run) { if (run.length) arr.push('<' + tag + '>' + esc(run.join(' ')) + '</' + tag + '>'); };
+  var da = [], db = [];
+  while (i < n || j < m) {
+    if (i < n && j < m && nz(A[i]) === nz(B[j])) { wrap(oa, 'del', da); wrap(ob, 'ins', db); da = []; db = []; oa.push(esc(A[i])); ob.push(esc(B[j])); i++; j++; }
+    else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) db.push(B[j++]);
+    else da.push(A[i++]);
+  }
+  wrap(oa, 'del', da); wrap(ob, 'ins', db);
+  return [oa.join(' '), ob.join(' ')];
+}
+function openCompare(x) {
+  if ($('cmpSheet')) return;
+  var sh = document.createElement('div'); sh.id = 'cmpSheet'; sh.className = 'sheet cmp sin';
+  sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n) + '</b><span class="note">' + esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : '') + '</span></div><button class="btn sec" type="button" id="cmpClose">Đóng</button></div><p class="note">Đang tải…</p>';
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
+  $('cmpClose').onclick = function () { close(); };
+  api('getCompare', x.id).then(function (c) {
+    var O = c.old.data || {}, N = c.new.data || {}, ob = O.bullets || [], nb = N.bullets || [];
+    var txt = function (arr, ev) { return (ev || []).map(function (k) { return arr[k] ? arr[k].t : ''; }).filter(Boolean).join(' ¶ '); };
+    var num = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
+    var oldBy = {}; (O.lines || []).forEach(function (l) { oldBy[l.jd] = l; });
+    var secs = { req: ['Yêu cầu', ''], duty: ['Nhiệm vụ chính', ''] }, nrow = 0;
+    (N.lines || []).forEach(function (l) {
+      var o = oldBy[l.jd] || {}, a = txt(ob, o.ev), b = txt(nb, l.ev);
+      if (a === b && !(o.pts != null && l.pts != null && Math.abs(l.pts - o.pts) >= 0.05)) return;
+      var d = wdiff(a, b), dp = o.pts != null && l.pts != null ? l.pts - o.pts : null;
+      var cell = function (t, e) { return t ? t.replace(/\s*¶\s*/g, '<br><br>') : '<span class="none">' + e + '</span>'; };
+      (secs[l.kind] || (secs[l.kind] = ['Khác', '']))[1] += '<div class="cr"><div class="jd"><b>' + esc(l.jd) + '</b>' + (l.type ? '<span class="w">' + esc(l.type) + '</span>' : '') +
+        (dp != null && Math.abs(dp) >= 0.05 ? '<span class="pt' + (dp < 0 ? ' neg' : '') + '">' + (dp > 0 ? '+' : '') + num(dp) + ' điểm</span>' : '') + '</div>' +
+        '<div class="old">' + cell(d[0], 'Không có bằng chứng') + '</div><div class="nw">' + cell(d[1], 'Không còn bằng chứng') + '</div></div>';
+      nrow++;
+    });
+    var body = '';
+    ['req', 'duty'].concat(Object.keys(secs).filter(function (k) { return k !== 'req' && k !== 'duty'; })).forEach(function (k) { if (secs[k] && secs[k][1]) body += '<div class="csec">' + secs[k][0] + '</div>' + secs[k][1]; });
+    if ((O.summary || '') !== (N.summary || '')) { var ds = wdiff(O.summary || '', N.summary || ''); body += '<div class="csec">Tóm tắt</div><div class="cr"><div class="jd"><b>Summary</b></div><div class="old">' + ds[0] + '</div><div class="nw">' + ds[1] + '</div></div>'; nrow++; }
+    var fitc = function (v) { return v !== '' && v != null ? esc(v) + '%' : '–'; };
+    sh.innerHTML = sh.firstChild.outerHTML +
+      '<p class="note">Chỉ hiện yêu cầu JD có thay đổi. Chữ tô cam là phần mới thêm, chữ gạch là phần đã bỏ.</p>' +
+      '<div class="chd"><div>JD</div><div>v' + esc(c.old.v) + ' · ' + esc(Number(c.old.overall).toFixed(1)) + '</div><div class="n">v' + esc(c.new.v) + ' · ' + esc(Number(c.new.overall).toFixed(1)) + '</div></div>' +
+      '<div class="chd tot"><div>Job fit</div><div>' + fitc(c.old.fit) + '</div><div class="n">' + fitc(c.new.fit) + '</div></div>' +
+      (nrow ? body : '<p class="note">Hai bản không khác nhau ở phần bằng chứng cho JD.</p>') +
+      '<p class="note">v' + esc(c.old.v) + ' là bản gần nhất có điểm thấp hơn bản mới nhất.' + (O.est ? ' Điểm từng dòng của bản cũ không được lưu nên không hiện số điểm tăng.' : '') + '</p>';
+    $('cmpClose').onclick = function () { close(); };
+  }).catch(function (e) { var p = sh.querySelector('p.note'); if (p) p.textContent = 'Không tải được: ' + (e.message || e); });
+}
 document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('oldvers')) verOpen[d.getAttribute('data-id')] = d.open; }, true);
 
 function sendRevision(x, btn) {
