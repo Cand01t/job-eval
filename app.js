@@ -585,7 +585,7 @@ function wireTop(x) {
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
-  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(fd(x.created)) + '</p>' +
+  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (roleOf(x) ? '<p class="sal">Loại vai trò: ' + esc(roleOf(x)) + '</p>' : '') + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(fd(x.created)) + '</p>' +
        '<p style="margin-top:6px">' + (rescoring(x) ? '' : pill(x)) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') + '</p></div>' + topActions(x);
   var done = x.status === 'Xong' || x.revising;
   if (done) {
@@ -724,6 +724,11 @@ function fitCard(x, r) {
   return '<div class="card fitopen" id="fitOpen" role="button" tabindex="0"><h3>Đối chiếu JD ↔ CV (v' + v + ')</h3><span class="tot">' + esc(fit) + '/100</span></div>';
 }
 
+function roleOf(x) {
+  var r = (x.result || {}).role_type; if (r) return r;
+  var vs = (x.versions || []).slice().sort(function (p, q) { return q.v - p.v; });
+  return vs.length && vs[0].role ? vs[0].role : '';
+}
 function versionsCard(x, r) {
   var vs = (x.versions || []).slice();
   if (!vs.length && (x.docx || x.pdf)) vs = [{ v: 1, overall: x.overall, docx: x.docx, pdf: x.pdf, at: x.updated || x.created }];
@@ -735,13 +740,13 @@ function versionsCard(x, r) {
     var head = '<b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
          (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
          (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '');
-    var sigNote = (v.sig && v.sig.length) || v.role ? '<p class="vsig">' + (v.role ? '<b>Loại vai trò:</b> ' + esc(v.role) : '') + (v.sig && v.sig.length ? (v.role ? '<br>' : '') + '<b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') : '') + '</p>' : '';
+    var sigNote = v.sig && v.sig.length ? '<p class="vsig"><b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') + '</p>' : '';
     var links = sigNote + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
-    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
     else {
       if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
-      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
+      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
       if (i === vs.length - 1) h += '</details>';
     }
   });
