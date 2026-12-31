@@ -735,7 +735,8 @@ function versionsCard(x, r) {
     var head = '<b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
          (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
          (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '');
-    var links = '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
+    var sigNote = (v.sig && v.sig.length) || v.role ? '<p class="vsig">' + (v.role ? '<b>Loại vai trò:</b> ' + esc(v.role) : '') + (v.sig && v.sig.length ? (v.role ? '<br>' : '') + '<b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') : '') + '</p>' : '';
+    var links = sigNote + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
     if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.pages ? ' · ' + esc(v.pages) + ' trang' : '') + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
     else {
