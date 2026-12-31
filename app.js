@@ -741,11 +741,12 @@ function versionsCard(x, r) {
     var head = '<b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
          (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
          (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '');
-    var sigNote = v.sig && v.sig.length ? '<p class="vsig"><b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') + '</p>' : '';
-    var links = sigNote + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
+    var sigNote = i === 0 && v.sig && v.sig.length ? '<p class="vsig"><b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') + '</p>' : '';
+    var links = sigNote + (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '') + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
          (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
     if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links +
-         (x.cmp && +x.cmp.n === +v.v ? '<button class="cmpbtn" type="button" id="cmpBtn" data-id="' + esc(x.id) + '">So sánh với v' + esc(x.cmp.o) + ' (' + esc(Number(x.cmp.oo).toFixed(1)) + ')</button>' : '') + '</div>';
+         (x.cmp ? '<button class="cmpbtn" type="button" id="cmpBtn" data-id="' + esc(x.id) + '">' + (+x.cmp.n === +v.v ? 'So sánh với v' + esc(x.cmp.o) + ' (' + esc(Number(x.cmp.oo).toFixed(1)) + ')' : 'So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n)) + '</button>' +
+           (+x.cmp.n !== +v.v ? '<small class="note">v' + esc(v.v) + ' chấm trước khi dùng worker v34 nên chưa có dữ liệu so sánh.</small>' : '') : '') + '</div>';
     else {
       if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
       h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
