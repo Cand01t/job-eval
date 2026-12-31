@@ -801,8 +801,9 @@ function openCompare(x) {
     ['req', 'duty', 'other', 'scope'].concat(Object.keys(secs).filter(function (k) { return ['req', 'duty', 'other', 'scope'].indexOf(k) < 0; })).forEach(function (k) { if (secs[k] && secs[k][1]) body += '<div class="csec">' + secs[k][0] + '</div>' + secs[k][1]; });
     if ((O.summary || '') !== (N.summary || '')) { var ds = wdiff(O.summary || '', N.summary || ''); body += '<div class="csec">Tóm tắt</div><div class="cr"><div class="jd"><b>Summary</b></div><div class="old">' + ds[0] + '</div><div class="nw">' + ds[1] + '</div></div>'; nrow++; }
     var fitc = function (v) { return v !== '' && v != null ? esc(v) + '%' : '–'; };
-    var nv = (x.versions || []).filter(function (v) { return +v.v === +c.new.v; })[0] || {}, ch = ((x.result || {}).changes || []);
+    var nv = (x.versions || []).filter(function (v) { return +v.v === +c.new.v; })[0] || {}, ch = ((x.result || {}).changes || []), rc = (x.result || {}).rescore_changes;
     var why = (nv.note ? '<p><b>Ghi chú khi chấm v' + esc(c.new.v) + ':</b> ' + esc(nv.note) + '</p>' : '') + (ch.length ? '<ul>' + ch.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+      (rc ? (rc.length ? '<p><b>Dòng đổi điểm khi chấm lại:</b></p><ul>' + rc.map(function (t) { return '<li>' + esc(t.jd) + ': ' + esc(t.from) + ' → ' + esc(t.to) + (t.why ? ' (' + esc(t.why) + ')' : '') + '</li>'; }).join('') + '</ul>' : '<p>Khi chấm lại, không dòng nào đổi điểm ngoài các dòng có bằng chứng mới.</p>') : '') +
       (O.est && !nup && +c.new.overall > +c.old.overall ? '<p class="warn">Đối chiếu từng dòng: bằng chứng cho mọi dòng JD giữ nguyên mức khớp giữa hai bản. Điểm tăng không đến từ nội dung mới trong CV mà nhiều khả năng do lần chấm sau đánh giá khác ở phần ngành hoặc quy mô.</p>' : '');
     sh.innerHTML = sh.firstChild.outerHTML + (why ? '<div class="cwhy"><div class="csec" style="margin-top:0">Vì sao điểm tăng</div>' + why + '</div>' : '') +
       '<p class="note">Chỉ hiện yêu cầu JD có thay đổi. Chữ tô cam là phần mới thêm, chữ gạch là phần đã bỏ.</p>' +
