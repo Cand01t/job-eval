@@ -37,7 +37,7 @@ $('rescoreBtn').onclick = function () {
   var b = this; b.disabled = true;
   api('rescoreAll', true).then(function (p) {
     var n = p.revise + p.fresh;
-    if (!n) { toast('Không có job nào cần chấm lại'); return; }
+    if (!n) { toast(p.running ? p.running + ' job đang được chấm, đợi xong rồi bấm lại' : 'Không có job nào cần chấm lại (job đã apply hoặc đã ẩn thì không chấm lại hàng loạt; mở job và bấm Chấm lại job này)'); return; }
     var ok = confirm('Chấm lại ' + n + ' job đang hiện theo skill mới nhất (dựng lại CV từ đầu, ra phiên bản mới, giữ trạng thái apply).\n' +
       (p.skipped ? 'Bỏ qua ' + p.skipped + ' job đã ẩn, đã apply trở lên, chưa có JD hoặc đang chấm.\n' : '') + 'Mỗi job tốn 1 lượt chạy Claude trong hạn mức gói Pro. Tiếp tục?');
     if (!ok) return;
