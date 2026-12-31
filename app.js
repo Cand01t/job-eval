@@ -529,10 +529,10 @@ function topActions(x) {
   var vs = (x.versions || []).slice().sort(function (p, q) { return q.v - p.v; }), last = vs[0] || { docx: x.docx, pdf: x.pdf };
   // Ba nút: Trang ứng tuyển · Tải CV · ⋯ (gom các thao tác ít dùng)
   var h = '<div class="acts3">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn" type="button" disabled>Không có link</button>') +
-    (last.docx ? '<a class="btn sec" href="' + esc(last.docx) + '" target="_blank" rel="noopener">Tải CV</a>' : '') +
+    (last.pdf ? '<a class="btn sec" href="' + esc(last.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') +
     '<button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác"' + (moreOpen[x.id] ? ' aria-expanded="true"' : '') + '>⋯</button></div>';
   h += '<div class="moremenu' + (moreOpen[x.id] ? '' : ' hide') + '" id="moreMenu">' +
-    (last.pdf ? '<a href="' + esc(last.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') +
+    (last.docx ? '<a href="' + esc(last.docx) + '" target="_blank" rel="noopener">Tải CV (.docx)</a>' : '') +
     '<button type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại cover letter' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
     (rescoring(x) ? '<button type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') +
     (/^(Xong|Lỗi)$/.test(x.status) ? '<details id="newJdBox"' + (newJdOpen === x.id ? ' open' : '') + '><summary>Cập nhật JD từ link mới</summary>' +
@@ -636,7 +636,7 @@ function renderDetail(x) {
     var extra = '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + (seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality)) + '</b><span>' + (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div></div>' +
       (r.required != null ? '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>' : '') + (qc && qc.note ? '<p class="note">' + esc(qc.note) + '</p>' : '');
     fitCard(x, r, extra);
-    h += '<div class="hero" id="fitOpen" role="button" tabindex="0"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div class="hv"><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b>' + esc(r.verdict || '') + '</div><span class="chev">›</span></div>';
+    h += '<div class="hero" id="fitOpen" role="button" tabindex="0"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div class="hv"><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b>' + esc(r.verdict || '') + '<span class="hbtn">Xem đối chiếu JD ↔ CV ›</span></div></div>';
     if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
   }
   h += topActions(x);
@@ -751,9 +751,10 @@ function versionsCard(x, r) {
     var prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
     return '<div class="ver"><div class="vh"><b>v' + esc(v.v) + '</b>' + (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
       (delta ? '<span class="delta ' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
-      (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="row">' + (v.docx ? '<a href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>') + '</div>';
+      (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="vlinks">' + (v.pdf ? '<a class="vchip" href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + (v.docx ? '<a class="vchip" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + '</div>') + '</div>';
   };
   var h = '<div class="card vcard"><div class="vtop"><b>CV v' + esc(v0.v) + '</b><span class="vm">' + esc(fd(v0.at || '').slice(0, 5)) + (v0.overall !== '' && v0.overall != null ? ' <span class="sc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + '</span></div>' +
+    (function () { var p = vs[1]; if (!p || v0.overall === '' || p.overall === '' || v0.overall == null || p.overall == null) return ''; var dd = Math.round((v0.overall - p.overall) * 10) / 10; return '<p class="vdelta ' + (dd > 0 ? 'up' : dd < 0 ? 'down' : '') + '">' + (dd > 0 ? '+' + dd : dd < 0 ? dd : '±0') + ' so với v' + esc(p.v) + ' (' + esc(p.overall) + ')</p>'; })() +
     (v0.note ? '<p class="vnote">' + esc(v0.note) + '</p>' : '');
   var chips = '';
   if (v0.sig && v0.sig.length) chips += '<button type="button" class="vchip' + (o.sig ? ' on' : '') + '" data-k="sig">★ ' + v0.sig.length + ' dấu ấn</button>';
