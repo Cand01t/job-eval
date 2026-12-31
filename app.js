@@ -619,7 +619,7 @@ function renderDetail(x) {
   h += '<div class="jhead"><h2>' + (/^https?:\/\//.test(x.link || '') ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.title || 'Job') + ' <span class="ext">↗</span></a>' : esc(x.title || 'Job')) + '</h2><p class="jmeta">' + meta + '</p>' +
        (done && !rescoring(x) ? '<label class="stchip st-' + (STAGES.indexOf(cur)) + '"><select id="stageSel">' + STAGES.map(function (s) { return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' : pill(x)) +
        (x.applied && cur !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') +
-       '<button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác">⋯</button>' + (r.need ? '<p class="jneed"><b>Cần:</b> ' + esc(r.need) + (roleOf(x) ? ' <i>· ' + esc(roleOf(x)) + '</i>' : '') + '</p>' : '') + '</div>' + moreHtml;
+       '<span class="morewrap"><button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác">⋯</button>' + moreHtml + '</span>' + (r.need ? '<p class="jneed"><b>Cần:</b> ' + esc(r.need) + (roleOf(x) ? ' <i>· ' + esc(roleOf(x)) + '</i>' : '') + '</p>' : '') + '</div>';
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
     h += '<div class="card"><p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
@@ -678,8 +678,9 @@ function renderDetail(x) {
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
   var go = $('gapOpen'); if (go) { go.onclick = function () { openGaps(x); }; go.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGaps(x); } }; }
+  if ($('moreBtn')) document.onclick = function (e) { var m = $('moreMenu'); if (m && moreOpen[x.id] && !e.target.closest('.morewrap')) { moreOpen[x.id] = false; m.classList.add('hide'); } };
   if ($('moreBtn')) $('moreBtn').onclick = function () { moreOpen[x.id] = !moreOpen[x.id]; $('moreMenu').classList.toggle('hide', !moreOpen[x.id]); this.setAttribute('aria-expanded', !!moreOpen[x.id]); };
-  Array.prototype.forEach.call(d.querySelectorAll('.vchip[data-k]'), function (c) { c.onclick = function () { var o = verOpen[x.id] = verOpen[x.id] || {}, k = c.getAttribute('data-k'); o[k] = !o[k]; render(); }; });
+  Array.prototype.forEach.call(d.querySelectorAll('.vchip[data-k]'), function (c) { c.onclick = function () { var o = verOpen[x.id] = verOpen[x.id] || {}, k = c.getAttribute('data-k'); var on = !o[k]; o.sig = false; o.old = false; o[k] = on; render(); }; });
   var ss = $('stageSel');
   if (ss) ss.onchange = function () { pickStage(x, ss.value, ss); };
   Array.prototype.forEach.call(d.querySelectorAll('input.kuse'), function (c) {
