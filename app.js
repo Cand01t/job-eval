@@ -12,8 +12,10 @@ var STAGE_CLS = { 'Bị loại': 'bad', 'Chờ': 'wait', 'Chờ đọc JD': 'wai
 var HIDDEN = ['Không apply', 'Đã bị từ chối', 'Bị loại'];
 function disp(x) { return x.display || x.stage || ({ 'Chờ': 'Chờ', 'Đang chấm': 'Chờ', 'Xong': 'Đã chấm' }[x.status] || x.status); }
 var sortBy = (function () { try { return localStorage.getItem('sortBy') || 'new'; } catch (e) { return 'new'; } })();
-var APPLY_F = ['all', 'chua', 'da'], APPLY_L = { all: 'Tất cả', chua: 'Chưa apply', da: 'Đã apply' };   // lọc theo apply: 3 nấc, bấm để chuyển
-var applyF = (function () { try { var v = localStorage.getItem('applyF') || (localStorage.getItem('onlyNew') === '1' ? 'chua' : 'all'); return APPLY_L[v] ? v : 'all'; } catch (e) { return 'all'; } })();
+var STAT_F = ['chua', 'da', 'an', 'all'], STAT_L = { chua: 'Chưa apply', da: 'Đã apply', an: 'Đã ẩn', all: 'Tất cả' };   // bộ lọc trạng thái: chọn một
+var statF = (function () { try { var v = localStorage.getItem('statF'); return STAT_L[v] ? v : 'chua'; } catch (e) { return 'chua'; } })();
+function statOf(x) { return isHidden(x) ? 'an' : applied(x) ? 'da' : 'chua'; }
+showHidden = statF === 'an' || statF === 'all';
 var searchQ = '';   // ô tìm kiếm: lọc theo tên vị trí hoặc tên công ty, không phân biệt dấu và hoa thường
 function fold(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
 function matchQ(x) { if (!searchQ) return true; var hay = fold((x.title || '') + ' ' + (x.company || '')); return fold(searchQ).split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; }); }
@@ -29,7 +31,8 @@ $('sortBar').onclick = function (e) {
     if (open) $('searchIn').focus(); else if (searchQ) { searchQ = ''; $('searchIn').value = ''; render(); }
     return;
   }
-  if (e.target.id === 'onlyNewBtn') { applyF = APPLY_F[(APPLY_F.indexOf(applyF) + 1) % 3]; try { localStorage.setItem('applyF', applyF); } catch (er) {} render(); return; }
+  var sf = e.target.closest && e.target.closest('button[data-f]');
+  if (sf) { statF = sf.getAttribute('data-f'); showHidden = statF === 'an' || statF === 'all'; try { localStorage.setItem('statF', statF); } catch (er) {} render(); return; }
   var s = e.target.getAttribute && e.target.getAttribute('data-s'); if (!s) return;
   sortBy = s; try { localStorage.setItem('sortBy', s); } catch (er) {} render();
 };
@@ -470,15 +473,15 @@ function render() {
   $('gaps').classList.add('hide'); $('rescoreBox').classList.remove('hide');
   $('home').classList.remove('hide');
   $('stopBtn').classList.toggle('hide', !pending());
-  var shown = items.filter(function (x) { return (showHidden || !isHidden(x)) && (applyF === 'all' || (applyF === 'da') === applied(x)) && matchQ(x); });
+  var cnt = { chua: 0, da: 0, an: 0, all: items.length }; items.forEach(function (x) { cnt[statOf(x)]++; });
+  var shown = items.filter(function (x) { return (statF === 'all' || statOf(x) === statF) && matchQ(x); });
   if (sortBy === 'score') {
     // Đã có điểm: cao → thấp; job đang chờ/chấm xếp sau; còn lại (lỗi, bị loại...) cuối cùng
     var rank = function (x) { return x.status === 'Xong' && x.overall !== '' ? 0 : /^(Chờ|Chờ JD|Đang chấm|Chờ sửa|Đang sửa)$/.test(x.status) ? 1 : 2; };
     shown = shown.slice().sort(function (a, b) { return rank(a) - rank(b) || (rank(a) === 0 ? Number(b.overall) - Number(a.overall) : 0); });
   }
   [].forEach.call($('sortBar').querySelectorAll('button[data-s]'), function (b) { b.classList.toggle('on', b.getAttribute('data-s') === sortBy); });
-  $('onlyNewBtn').classList.toggle('on', applyF !== 'all'); $('onlyNewBtn').textContent = APPLY_L[applyF];
-  var nHidden = items.length - items.filter(function (x) { return !isHidden(x); }).length;
+  [].forEach.call($('statSeg').querySelectorAll('button[data-f]'), function (b) { var f = b.getAttribute('data-f'); b.classList.toggle('on', f === statF); b.innerHTML = STAT_L[f] + (f !== 'all' ? '<b>' + cnt[f] + '</b>' : ''); });
   $('list').innerHTML = (shown.length ? shown.map(function (x) {
     var score = x.status === 'Xong' && x.overall !== '' ? '<b class="sc ' + (isHidden(x) ? 's-off' : tone(x.overall)) + '">' + esc(x.overall) + '</b>' : '';
     if (score) {   // điểm tăng so với bản đầu (v nhỏ nhất); không tăng hoặc giảm thì không ghi
@@ -488,9 +491,7 @@ function render() {
     }
     return '<a href="#job=' + esc(x.id) + '" class="item' + (isHidden(x) ? ' dim' : '') + '" data-id="' + esc(x.id) + '"><div class="t"><b>' + esc(x.title || x.link) + '</b><small>' +
       esc(x.company || '') + (x.company ? ' · ' : '') + esc(fd(x.created)) + '</small></div><div class="r">' + score + (x.flags ? '<span class="pill bad" title="Không nên apply">Không nên</span>' : (x.near ? '<span class="pill run" title="Làm việc ở tỉnh gần TP.HCM">Ngoài TP.HCM</span>' : '') + (junior(x) ? '<span class="pill run" title="JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm">Yêu cầu ' + esc(x.yearsTxt) + ' năm</span>' : '')) + (score && disp(x) === 'Đã chấm' ? '' : pill(x)) + '</div></a>';
-  }).join('') : '<p class="note">' + (searchQ ? 'Không có job nào khớp "' + esc(searchQ) + '"' + (applyF !== 'all' || !showHidden ? ' trong bộ lọc đang chọn' : '') + '.' : 'Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.') + '</p>') +
-    (nHidden ? '<label class="sw"><input type="checkbox" id="hidSw"' + (showHidden ? ' checked' : '') + '><span class="knob"></span><span>Hiện ' + nHidden + ' job đã ẩn <small>(Không apply / Bị từ chối / Bị loại)</small></span></label>' : '');
-  if ($('hidSw')) $('hidSw').onchange = function () { showHidden = this.checked; render(); };
+  }).join('') : '<p class="note">' + (searchQ ? 'Không có job nào khớp "' + esc(searchQ) + '"' + (statF !== 'all' ? ' trong mục ' + STAT_L[statF] : '') + '.' : (items.length ? 'Không có job nào trong mục ' + STAT_L[statF] + '.' : 'Chưa có job nào. Dán link ở trên hoặc share từ app LinkedIn.')) + '</p>');
   tick();
 }
 
