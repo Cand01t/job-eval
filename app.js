@@ -615,11 +615,13 @@ function renderDetail(x) {
   var done = x.status === 'Xong' || x.revising, cur = disp(x);
   var ta = topActions(x);
   // Đầu trang gọn: tên, một dòng công ty · lương · ngày, trạng thái dạng nút nhỏ, một câu "cần"
-  var meta = [x.company, x.salary ? x.salary : '', x.reportsTo ? 'báo cáo ' + x.reportsTo : '', 'gửi ' + fd(x.created)].filter(Boolean).map(esc).join(' · ');
+  var meta = [x.company, 'gửi ' + fd(x.created)].filter(Boolean).map(esc).join(' · ');
+  var facts = [['Lương', x.salary || 'không có thông tin'], ['Loại vai trò', roleOf(x)], ['Báo cáo cho', x.reportsTo], ['Chức năng quản lý', x.team]].filter(function (f) { return f[1]; });
+  var factsHtml = '<dl class="jfacts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
   h += '<div class="jhead"><h2>' + (/^https?:\/\//.test(x.link || '') ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.title || 'Job') + ' <span class="ext">↗</span></a>' : esc(x.title || 'Job')) + '</h2><p class="jmeta">' + meta + '</p>' +
        (done && !rescoring(x) ? '<span class="stwrap"><button type="button" class="stchip st-' + STAGES.indexOf(cur) + '" id="stageBtn">' + esc(cur) + '</button><div class="moremenu stmenu hide" id="stageMenu">' + STAGES.filter(function (s) { return s !== 'Chờ'; }).map(function (s) { return '<button type="button" data-s="' + esc(s) + '"' + (s === cur ? ' class="cur"' : '') + '><i class="dot st-' + STAGES.indexOf(s) + '"></i>' + esc(s) + (s === cur ? '<b>✓</b>' : '') + '</button>'; }).join('') + '</div></span>' : pill(x)) +
        (x.applied && cur !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') +
-       '<span class="morewrap"><button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác">⋯</button>' + moreHtml + '</span>' + (r.need ? '<p class="jneed"><b>Cần:</b> ' + esc(r.need) + (roleOf(x) ? ' <i>· ' + esc(roleOf(x)) + '</i>' : '') + '</p>' : '') + '</div>';
+       '<span class="morewrap"><button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác">⋯</button>' + moreHtml + '</span>' + factsHtml + (r.need ? '<p class="jneed"><b>Cần:</b> ' + esc(r.need) + '</p>' : '') + '</div>';
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
     h += '<div class="card"><p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
