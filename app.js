@@ -526,18 +526,29 @@ function rescoring(x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status) && !
 /* Đầu trang job: mở trang ứng tuyển + cover letter (Claude viết từ JD + CV mới nhất, qua /humanizer) */
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
-  var h = '<div class="acts">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn sec" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link ứng tuyển</button>') +
-    '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại thư' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
-    (rescoring(x) ? '<button class="btn sec" type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') + '</div>';
-  if (!hasCv) h += '<p class="note">Chấm xong mới viết được cover letter.</p>';
+  var vs = (x.versions || []).slice().sort(function (p, q) { return q.v - p.v; }), last = vs[0] || { docx: x.docx, pdf: x.pdf };
+  // Ba nút: Trang ứng tuyển · Tải CV · ⋯ (gom các thao tác ít dùng)
+  var h = '<div class="acts3">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn" type="button" disabled>Không có link</button>') +
+    (last.docx ? '<a class="btn sec" href="' + esc(last.docx) + '" target="_blank" rel="noopener">Tải CV</a>' : '') +
+    '<button class="more" type="button" id="moreBtn" aria-label="Thêm thao tác"' + (moreOpen[x.id] ? ' aria-expanded="true"' : '') + '>⋯</button></div>';
+  h += '<div class="moremenu' + (moreOpen[x.id] ? '' : ' hide') + '" id="moreMenu">' +
+    (last.pdf ? '<a href="' + esc(last.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') +
+    '<button type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + (busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại cover letter' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter') + '</button>' +
+    (rescoring(x) ? '<button type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button type="button" id="rescoreOneBtn">Chấm lại job này</button>' : '') +
+    (/^(Xong|Lỗi)$/.test(x.status) ? '<details id="newJdBox"' + (newJdOpen === x.id ? ' open' : '') + '><summary>Cập nhật JD từ link mới</summary>' +
+      '<p class="note">Dán link tin tuyển dụng mới của job này. JD đổi thì lưu link mới và chấm lại theo JD mới (1 lượt Claude); JD không đổi thì chỉ cập nhật link.</p>' +
+      '<input id="newJdUrl" type="url" inputmode="url" placeholder="https://..." value="' + esc((drafts[x.id] || {}).newJd || '') + '">' +
+      '<button class="btn sec" type="button" id="newJdBtn" style="margin-top:10px">Đọc JD mới</button></details>' : '') +
+    (x.status !== 'Đang chấm' ? '<a href="#" id="delBtn" class="bad">Xoá khỏi danh sách</a>' : '') + '</div>';
   if (busy) h += '<p class="note">' + (c.fb ? 'Claude đang sửa cover letter theo góp ý của anh' : 'Claude đang viết cover letter từ JD và CV v' + esc(c.v)) + ', thường mất vài phút. Đóng app vẫn chạy tiếp.</p>';
   if (c && c.status === 'Lỗi') h += '<p class="note">Chưa viết được cover letter: ' + esc(c.note) + '</p>';
-  if (c && c.status === 'Xong' && c.text) h += '<details class="cover"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(fd(c.at)) : '') + ')</small></summary>' +
+  if (c && c.status === 'Xong' && c.text) h += '<details class="cover card"' + (coverOpen[x.id] ? ' open' : '') + ' data-id="' + esc(x.id) + '"><summary>Cover letter <small>(CV v' + esc(c.v) + (c.at ? ', ' + esc(fd(c.at)) : '') + ')</small></summary>' +
     '<div class="ctext">' + esc(c.text) + '</div>' + (c.note ? '<p class="note">' + esc(c.note) + '</p>' : '') + '<button class="btn" type="button" id="coverCopy">Copy</button>' +
     '<div class="cfb"><label for="coverFb">Góp ý cho Claude sửa thư</label><textarea id="coverFb" rows="3" placeholder="Ví dụ: mở đầu bằng chuyện rebrand, bớt số liệu, giọng ấm hơn, ngắn lại còn 250 từ…">' + esc(coverFb[x.id] || '') + '</textarea>' +
     '<button class="btn sec" type="button" id="coverFbGo">Gửi Claude sửa thư</button></div></details>';
   return h;
 }
+var moreOpen = {};
 var coverOpen = {}, coverFb = {};
 try { coverFb = JSON.parse(localStorage.getItem('coverFb') || '{}'); } catch (e) {}
 document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('cover')) coverOpen[d.getAttribute('data-id')] = d.open; }, true);
@@ -598,68 +609,51 @@ function wireTop(x) {
 function renderDetail(x) {
   $('home').classList.add('hide'); $('gaps').classList.add('hide'); $('bank').classList.add('hide'); $('rescoreBox').classList.add('hide'); var d = $('detail'); d.classList.remove('hide');
   var r = x.result || {}, h = '<button class="back" id="backBtn" type="button">‹ Danh sách</button>';
-  h += '<div class="card"><div class="job"><h2>' + esc(x.title || 'Job') + '</h2><p class="sal">Lương: ' + (x.salary ? esc(x.salary) : 'không có thông tin') + '</p>' + (roleOf(x) ? '<p class="sal">Loại vai trò: ' + esc(roleOf(x)) + '</p>' : '') + (x.reportsTo ? '<p class="sal">Báo cáo cho: ' + esc(x.reportsTo) + '</p>' : '') + (x.team ? '<p class="sal">Chức năng quản lý: ' + esc(x.team) + '</p>' : '') + ((x.result || {}).need ? '<p class="need"><b>Vị trí này cần:</b> ' + esc(x.result.need) + '</p>' : '') + '<p>' + esc(x.company || '') + ' · gửi ' + esc(fd(x.created)) + '</p>' +
-       '<p style="margin-top:6px">' + (rescoring(x) ? '' : pill(x)) + (x.applied && disp(x) !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') + '</p></div>' + topActions(x);
-  var done = x.status === 'Xong' || x.revising;
-  if (done) {
-    var cur = disp(x);
-    h += '</div><div class="card"><h3>Trạng thái</h3><select id="stageSel" class="stsel">' + STAGES.map(function (s) {
-      return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</option>';
-    }).join('') + '</select><p class="note">Chọn "Không apply" hoặc "Đã bị từ chối" thì job được ẩn khỏi danh sách. Từ "Đã apply" trở đi app tự cập nhật tab tracker.</p></div><div class="card">';
-  }
+  var done = x.status === 'Xong' || x.revising, cur = disp(x);
+  // Đầu trang gọn: tên, một dòng công ty · lương · ngày, trạng thái dạng nút nhỏ, một câu "cần"
+  var meta = [x.company, x.salary ? x.salary : '', x.reportsTo ? 'báo cáo ' + x.reportsTo : '', 'gửi ' + fd(x.created)].filter(Boolean).map(esc).join(' · ');
+  h += '<div class="jhead"><h2>' + esc(x.title || 'Job') + '</h2><p class="jmeta">' + meta + '</p>' +
+       (done && !rescoring(x) ? '<label class="stchip"><select id="stageSel">' + STAGES.map(function (s) { return '<option value="' + esc(s) + '"' + (s === cur ? ' selected' : '') + (s === 'Chờ' ? ' disabled' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' : pill(x)) +
+       (x.applied && cur !== 'Đã apply' ? ' <span class="note">apply ngày ' + esc(fd(x.applied)) + '</span>' : '') +
+       (r.need ? '<p class="jneed"><b>Cần:</b> ' + esc(r.need) + (roleOf(x) ? ' <i>· ' + esc(roleOf(x)) + '</i>' : '') + '</p>' : '') + '</div>';
 
   if (x.status === 'Chờ' || x.status === 'Chờ JD' || x.status === 'Đang chấm') {
-    h += '<p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
+    h += '<div class="card"><p class="note">' + (x.status === 'Chờ JD' ? 'Đang chờ đến lượt đọc JD. Để LinkedIn không chặn, app đọc JD từng job một, trong lúc Claude chấm job trước.' + (x.error ? ' (' + esc(x.error) + ')' : '') : x.status === 'Chờ' ? 'Đang chờ Claude nhận job. Có thể đóng app, xong sẽ có thông báo. Nếu chờ lâu, bấm \"Gọi Claude chấm ngay\" ở danh sách.' : 'Claude đang chấm job này.') + '</p>' + (x.status === 'Chờ JD' ? '<details><summary>Không muốn chờ? Dán JD tay</summary>' + jdBox(x) + '</details>' : '') + '</div>';
   } else if (x.status === 'Loại') {
-    h += '<p class="err">Bị loại tự động, chưa đọc JD và không chấm: ' + esc(x.error || '') + '</p><button class="btn" id="retryBtn" type="button">Vẫn chấm job này</button></div>';
+    h += '<div class="card"><p class="err">Bị loại tự động, chưa đọc JD và không chấm: ' + esc(x.error || '') + '</p><button class="btn" id="retryBtn" type="button">Vẫn chấm job này</button></div>';
   } else if (x.status === 'Lỗi') {
-    h += '<p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
+    h += '<div class="card"><p class="err">' + esc(x.error || 'Lỗi không rõ') + '</p>' + (x.hasJD ? '<button class="btn" id="retryBtn" type="button">Xếp hàng lại</button>' : jdBox(x) + '<button class="linkbtn" id="retryBtn" type="button">Thử đọc lại JD từ link</button>') + '</div>';
   } else {
     if (x.error && !x.revising) h += '<div class="notice" style="color:var(--bad)">' + esc(x.error) + (x.revision && /chưa được|lỗi/i.test(x.error) ? '<br><button class="btn" id="revRetry" type="button" style="margin-top:8px">Thử lại</button>' : '') + '</div>';
-    if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc(fd((x.revision || {}).at || '')) + '. Bản mới sẽ hiện ở mục Phiên bản, xong sẽ có thông báo.</div>';
+    if (x.revising) h += '<div class="notice">Claude ' + (x.status === 'Đang sửa' ? 'đang sửa' : 'sắp sửa') + ' CV theo yêu cầu gửi lúc ' + esc(fd((x.revision || {}).at || '')) + '. Bản mới sẽ hiện ở mục CV, xong sẽ có thông báo.</div>';
     var rf = r.red_flags || [], RFL = { reporting: 'Cấp báo cáo thấp hơn cấp của anh', industry: 'Ngành có rủi ro pháp lý / đạo đức', unclear_jd: 'JD sơ sài, mập mờ hoặc mâu thuẫn', hard_requirement: 'Thiếu yêu cầu bắt buộc', location: 'Không làm việc tại TP.HCM', contract: 'Hợp đồng không chính thức', sales_role: 'Thực chất là việc sales' };
     var rfHard = rf.filter(function (f) { return f.type !== 'location_near'; }), rfNear = rf.filter(function (f) { return f.type === 'location_near'; });
     if (rfHard.length) h += '<div class="notice" style="color:var(--bad)"><b>Không nên apply</b><ul class="sug">' + rfHard.map(function (f) { return '<li><b>' + esc(RFL[f.type] || f.type) + ':</b> ' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     if (rfNear.length) h += '<div class="notice" style="color:var(--warn)"><b>Ngoài TP.HCM (tỉnh lân cận)</b><ul class="sug">' + rfNear.map(function (f) { return '<li>' + esc(f.detail || '') + '</li>'; }).join('') + '</ul></div>';
     if (junior(x)) h += '<div class="notice" style="color:var(--warn)"><b>Yêu cầu ít năm kinh nghiệm</b><ul class="sug"><li>JD đòi ' + esc(x.yearsTxt) + ' năm kinh nghiệm, anh đã có khoảng 10 năm.</li></ul></div>';
-    h += '<div class="score"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b><div class="note" style="margin:2px 0 0">' + esc(r.verdict || '') + '</div></div></div>';
-    var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality));
-    var qOk = /^Đạt/.test(String(x.quality)), qTxt = seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality);
-    h += '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + qTxt + '</b><span>' +
-         (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div></div>';
+    // Ô điểm: chạm mở bảng đối chiếu (Job fit, 3 phần điểm, kiểm tra chất lượng nằm trong đó)
+    var qc = r.quality_check || null, seedMode = r.mode === 'seed' || /^(Đạt|Lỗi)/.test(String(x.quality)), qOk = /^Đạt/.test(String(x.quality));
+    var extra = '<div class="kpis"><div class="kpi"><b>' + esc(x.jobFit) + '%</b><span>Job fit</span></div><div class="kpi"><b' + (seedMode ? ' style="color:var(' + (qOk ? '--ok' : '--bad') + ')"' : '') + '>' + (seedMode ? (qOk ? 'Đạt' : esc(x.quality)) : esc(x.quality)) + '</b><span>' + (seedMode ? 'Kiểm tra chất lượng' : 'Chất lượng' + (r.passed != null ? ' ' + esc(r.passed) + '/22' : '')) + '</span></div></div>' +
+      (r.required != null ? '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>' : '') + (qc && qc.note ? '<p class="note">' + esc(qc.note) + '</p>' : '');
+    fitCard(x, r, extra);
+    h += '<div class="hero" id="fitOpen" role="button" tabindex="0"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div class="hv"><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b>' + esc(r.verdict || '') + '</div><span class="chev">›</span></div>';
     if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
-    if (qc && qc.note) h += '<p class="note">' + esc(qc.note) + '</p>';
-    if (r.required != null) h += '<p class="note">Bắt buộc ' + esc(r.required) + '% · Kinh nghiệm ' + esc(r.experience) + '% · Quy mô ' + esc(r.scope) + '%</p>';
-    h += '</div>';
+  }
+  h += topActions(x);
+  if (done && x.status !== 'Lỗi') {
     h += versionsCard(x, r);
-    h += fitCard(x, r);
     var gaps = r.residual_gaps || [];
-    h += '<div class="card"><h3>Gaps còn lại (' + gaps.length + ')</h3>' + (gaps.length ? '' : '<p class="note">Không còn gap quan trọng.</p>');
-    var dr = draftOf(x.id), lock = x.revising ? ' disabled' : '';
-    gaps.forEach(function (g, i) {
-      h += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div><div>' + esc(g.close) + '</div>' +
-           (g.question ? '<div class="q">❓ ' + esc(g.question) + '</div>' : '') +
-           // Kho đã có mục liên quan nhưng CV không dùng (bị cắt / bằng chứng yếu): cho chọn đưa vào CV khi gửi sửa
-           (g.kho ? '<div class="kho"><small>Có trong kho</small><div>' + esc(g.kho) + '</div><label><input type="checkbox" class="kuse" data-i="' + i + '"' + (dr.k[i] ? ' checked' : '') + lock + '> Đưa mục này vào CV</label></div>' : '') +
-           '<textarea class="ans" data-i="' + i + '" rows="2" placeholder="Trả lời bằng chi tiết thật: làm gì, quy mô, con số. Bỏ trống nếu không có."' + lock + '>' + esc(dr.a[i] || '') + '</textarea></div>';
-    });
-    h += '<div class="gap"><b>Yêu cầu sửa khác</b><textarea id="revNote" rows="3" placeholder="VD: đổi title thành Brand Manager, bỏ bullet Year-End Party, nhấn mạnh kinh nghiệm APAC..."' + lock + '>' + esc(dr.note || '') + '</textarea></div>' +
-         '<button class="btn" id="revBtn" type="button"' + lock + '>' + (x.revising ? 'Claude đang sửa…' : 'Gửi Claude sửa & chấm lại') + '</button>' +
-         '<p class="note">Gom hết câu trả lời và yêu cầu rồi gửi một lần: mỗi lần gửi tốn một lượt chạy Claude. Thông tin anh trả lời cho câu hỏi gap sẽ được lưu vào tab "Bank mới" để dùng cho các job sau.</p>';
-    h += '</div><div class="card"><h3>Gợi ý chỉnh tiếp</h3><ul class="sug">' + (r.suggestions || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
-    if ((r.changes || []).length) h += '<details><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
-    if ((r.bank || []).length) h += '<details open><summary>Đã ghi vào kho kinh nghiệm (' + r.bank.length + ')</summary><ul class="sug">' + r.bank.map(function (b) {
+    h += '<div class="card hero2" id="gapOpen" role="button" tabindex="0"><span class="n">' + gaps.length + '</span><div><b>Cải thiện CV</b><small>' + (x.revising ? 'Claude đang sửa theo câu trả lời đã gửi' : gaps.length ? gaps.length + ' câu hỏi gap · trả lời để chấm lại' : 'Không còn gap quan trọng · gửi yêu cầu sửa khác') + '</small></div><span class="chev">›</span></div>';
+    var rows = '';
+    if ((r.suggestions || []).length) rows += '<details class="lrow"><summary>Gợi ý tiếp theo<small>' + r.suggestions.length + '</small></summary><ul class="sug">' + r.suggestions.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+    if ((r.changes || []).length) rows += '<details class="lrow"><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+    if ((r.bank || []).length) rows += '<details class="lrow"><summary>Đã ghi vào kho kinh nghiệm<small>' + r.bank.length + '</small></summary><ul class="sug">' + r.bank.map(function (b) {
       var upd = /bổ sung/i.test(b.kind || '');
       return '<li><b>' + (upd ? 'Bổ sung' : 'Mới') + '</b>' + (upd && b.target ? ' cho “' + esc(b.target) + '”' : '') + ': ' + esc(b.text || '') + '</li>';
     }).join('') + '</ul></details>';
-    if ((r.keywords || []).length) h += '<details><summary>Từ khoá JD</summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
-    h += '</div>';
+    if ((r.keywords || []).length) rows += '<details class="lrow"><summary>Từ khoá JD<small>' + r.keywords.length + '</small></summary><p class="note">' + esc(r.keywords.join(' · ')) + '</p></details>';
+    if (rows) h += '<div class="card lrows">' + rows + '</div>';
   }
-  if (/^(Xong|Lỗi)$/.test(x.status)) h += '<div class="card"><details id="newJdBox"' + (newJdOpen === x.id ? ' open' : '') + '><summary>Cập nhật JD từ link mới</summary>' +
-    '<p class="note">Dán link tin tuyển dụng mới của job này (LinkedIn hoặc trang tuyển dụng). App đọc JD từ link: JD đổi thì lưu link mới và chấm lại theo JD mới (1 lượt Claude); JD không đổi thì chỉ cập nhật link.</p>' +
-    '<input id="newJdUrl" type="url" inputmode="url" placeholder="https://..." value="' + esc((drafts[x.id] || {}).newJd || '') + '">' +
-    '<button class="btn sec" type="button" id="newJdBtn" style="margin-top:10px">Đọc JD mới</button></details></div>';
-  if (x.status !== 'Đang chấm') h += '<div class="card"><a href="#" id="delBtn" class="lnk bad">Xoá khỏi danh sách</a></div>';
   d.innerHTML = h;
   var fo = $('fitOpen'); if (fo) { fo.onclick = openFit; fo.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFit(); } }; }
   var nb = $('newJdBox');
@@ -679,6 +673,9 @@ function renderDetail(x) {
   }
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
+  var go = $('gapOpen'); if (go) { go.onclick = function () { openGaps(x); }; go.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGaps(x); } }; }
+  if ($('moreBtn')) $('moreBtn').onclick = function () { moreOpen[x.id] = !moreOpen[x.id]; $('moreMenu').classList.toggle('hide', !moreOpen[x.id]); this.setAttribute('aria-expanded', !!moreOpen[x.id]); };
+  Array.prototype.forEach.call(d.querySelectorAll('.vchip[data-k]'), function (c) { c.onclick = function () { var o = verOpen[x.id] = verOpen[x.id] || {}, k = c.getAttribute('data-k'); o[k] = !o[k]; render(); }; });
   var ss = $('stageSel');
   if (ss) ss.onchange = function () { pickStage(x, ss.value, ss); };
   Array.prototype.forEach.call(d.querySelectorAll('input.kuse'), function (c) {
@@ -715,8 +712,9 @@ function openFit() {
   var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
   $('fitClose').onclick = function () { close(); };
 }
-function fitCard(x, r) {
-  var fb = r.fit_breakdown; if (!fb) return '';
+function fitCard(x, r, extra) {
+  var fb = r.fit_breakdown; extra = extra || '';
+  if (!fb) { fitSheet = { title: 'Điểm chi tiết', sub: esc(x.title || ''), html: extra }; return ''; }
   var vs = x.versions || [], v = vs.length ? Math.max.apply(null, vs.map(function (y) { return +y.v || 1; })) : 1, mk = { ok: ['✓', 'm-ok'], half: ['½', 'm-half'], no: ['✗', 'm-no'] };
   var num = function (n) { n = Number(n) || 0; return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
   var body = '', total = 0;
@@ -732,10 +730,10 @@ function fitCard(x, r) {
   });
   var fit = x.fit !== '' && x.fit != null ? x.fit : Math.round(total);
   // Chạm vào thì mở bảng đối chiếu thành popup toàn màn hình (thay vì trải ra trong trang)
-  fitSheet = { title: 'Đối chiếu JD ↔ CV (v' + v + ')', sub: esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : ''), html: '<table>' + body + '</table>' +
+  fitSheet = { title: 'Đối chiếu JD ↔ CV (v' + v + ')', sub: esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : ''), html: extra + '<table>' + body + '</table>' +
     '<div class="sum"><span>Job fit</span><span>' + esc(fit) + '/100 → ' + (fit / 10).toFixed(1) + '/10</span></div>' +
     '<p class="note" style="margin-top:8px">✓ có bằng chứng rõ · ½ một phần / gián tiếp · ✗ chưa có. Số bên phải = điểm dòng đó góp vào job fit / tối đa của dòng.</p>' };
-  return '<div class="card fitopen" id="fitOpen" role="button" tabindex="0"><h3>Đối chiếu JD ↔ CV (v' + v + ')</h3><span class="tot">' + esc(fit) + '/100</span></div>';
+  return '';
 }
 
 function roleOf(x) {
@@ -748,25 +746,46 @@ function versionsCard(x, r) {
   if (!vs.length && (x.docx || x.pdf)) vs = [{ v: 1, overall: x.overall, docx: x.docx, pdf: x.pdf, at: x.updated || x.created }];
   if (!vs.length) return '';
   vs.sort(function (p, q) { return q.v - p.v; });
-  var h = '<div class="card files"><h3>Phiên bản CV (' + vs.length + ')</h3>';
-  vs.forEach(function (v, i) {
+  var v0 = vs[0], o = verOpen[x.id] || {};
+  var row = function (v, i) {
     var prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
-    var head = '<b>v' + esc(v.v) + (i === 0 ? ' · mới nhất' : '') + '</b>' +
-         (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
-         (delta ? '<span class="delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : '') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '');
-    var sigNote = i === 0 && v.sig && v.sig.length ? '<p class="vsig"><b>★ Dấu ấn:</b> ' + v.sig.map(esc).join(' · ') + '</p>' : '';
-    var links = sigNote + (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '') + '<div class="row">' + (v.docx ? '<a class="' + (i === 0 ? 'main' : '') + '" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') +
-         (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>';
-    if (i === 0) h += '<div class="ver cur"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links +
-         (x.cmp ? '<button class="cmpbtn" type="button" id="cmpBtn" data-id="' + esc(x.id) + '">' + (+x.cmp.n === +v.v ? 'So sánh với v' + esc(x.cmp.o) + ' (' + esc(Number(x.cmp.oo).toFixed(1)) + ')' : 'So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n)) + '</button>' +
-           (+x.cmp.n !== +v.v ? '<small class="note">v' + esc(v.v) + ' chấm trước khi dùng worker v34 nên chưa có dữ liệu so sánh.</small>' : '') : '') + '</div>';
-    else {
-      if (i === 1) h += '<details class="oldvers" data-id="' + esc(x.id) + '"' + (verOpen[x.id] ? ' open' : '') + '><summary>Phiên bản cũ (' + (vs.length - 1) + ')</summary>';   // cả danh sách bản cũ thu gọn, chạm mới mở
-      h += '<div class="ver"><div class="vh">' + head + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' + links + '</div>';
-      if (i === vs.length - 1) h += '</details>';
-    }
-  });
+    return '<div class="ver"><div class="vh"><b>v' + esc(v.v) + '</b>' + (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
+      (delta ? '<span class="delta ' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
+      (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="row">' + (v.docx ? '<a href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + (v.pdf ? '<a href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + '</div>') + '</div>';
+  };
+  var h = '<div class="card vcard"><div class="vtop"><b>CV v' + esc(v0.v) + '</b><span class="vm">' + esc(fd(v0.at || '').slice(0, 5)) + (v0.overall !== '' && v0.overall != null ? ' <span class="sc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + '</span></div>' +
+    (v0.note ? '<p class="vnote">' + esc(v0.note) + '</p>' : '');
+  var chips = '';
+  if (v0.sig && v0.sig.length) chips += '<button type="button" class="vchip' + (o.sig ? ' on' : '') + '" data-k="sig">★ ' + v0.sig.length + ' dấu ấn</button>';
+  if (x.cmp) chips += '<button type="button" class="vchip" id="cmpBtn">So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n) + '</button>';
+  if (vs.length > 1) chips += '<button type="button" class="vchip' + (o.old ? ' on' : '') + '" data-k="old">' + (vs.length - 1) + ' bản cũ</button>';
+  if (chips) h += '<div class="vchips">' + chips + '</div>';
+  if (o.sig && v0.sig) h += '<ul class="sug vsig">' + v0.sig.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
+  if (o.old) h += '<div class="oldlist">' + vs.slice(1).map(function (v, j) { return row(v, j + 1); }).join('') + '</div>';
   return h + '</div>';
+}
+/* Popup "Cải thiện CV": câu hỏi gap, mục có trong kho, yêu cầu sửa khác, nút gửi */
+function openGaps(x) {
+  if ($('gapSheet')) return;
+  var r = x.result || {}, gaps = r.residual_gaps || [], dr = draftOf(x.id), lock = x.revising ? ' disabled' : '', h = '';
+  gaps.forEach(function (g, i) {
+    h += '<div class="gap"><b>' + esc(g.requirement) + '</b><div class="why">' + esc(g.why) + '</div>' +
+      (g.question ? '<div class="q">' + esc(g.question) + '</div>' : '<div>' + esc(g.close) + '</div>') +
+      (g.kho ? '<label class="kho1"><input type="checkbox" class="kuse" data-i="' + i + '"' + (dr.k[i] ? ' checked' : '') + lock + '><span><small>Có trong kho, đưa vào CV:</small> ' + esc(g.kho) + '</span></label>' : '') +
+      '<textarea class="ans" data-i="' + i + '" rows="2" placeholder="Trả lời bằng chi tiết thật: làm gì, quy mô, con số. Bỏ trống nếu không có."' + lock + '>' + esc(dr.a[i] || '') + '</textarea></div>';
+  });
+  h += '<div class="gap"><b>Yêu cầu sửa khác</b><textarea id="revNote" rows="3" placeholder="VD: đổi title thành Brand Manager, bỏ bullet Year-End Party, nhấn mạnh kinh nghiệm APAC..."' + lock + '>' + esc(dr.note || '') + '</textarea></div>' +
+    '<p class="note">Gom hết câu trả lời rồi gửi một lần: mỗi lần gửi tốn một lượt Claude. Câu trả lời được lưu vào "Bank mới" để dùng cho các job sau.</p>' +
+    '<div class="sheetact"><button class="btn" id="revBtn" type="button"' + lock + '>' + (x.revising ? 'Claude đang sửa…' : 'Gửi Claude sửa & chấm lại') + '</button></div>';
+  var sh = document.createElement('div'); sh.id = 'gapSheet'; sh.className = 'sheet sin';
+  sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>Cải thiện CV</b><span class="note">' + esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : '') + '</span></div><button class="btn sec" type="button" id="gapClose">Đóng</button></div>' + h;
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
+  $('gapClose').onclick = function () { close(); };
+  Array.prototype.forEach.call(sh.querySelectorAll('input.kuse'), function (c) { c.onchange = function () { var o = draftOf(x.id), i = c.getAttribute('data-i'); if (c.checked) o.k[i] = 1; else delete o.k[i]; saveDrafts(); }; });
+  Array.prototype.forEach.call(sh.querySelectorAll('textarea.ans'), function (t) { t.oninput = function () { var o = draftOf(x.id); o.a[t.getAttribute('data-i')] = t.value; saveDrafts(); }; });
+  $('revNote').oninput = function () { var o = draftOf(x.id); o.note = this.value; saveDrafts(); };
+  $('revBtn').onclick = function () { var b = this, items0 = items; sendRevision(x, b, close); };
 }
 var verOpen = {};
 
@@ -828,9 +847,8 @@ function openCompare(x) {
     $('cmpClose').onclick = function () { close(); };
   }).catch(function (e) { var p = sh.querySelector('p.note'); if (p) p.textContent = 'Không tải được: ' + (e.message || e); });
 }
-document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('oldvers')) verOpen[d.getAttribute('data-id')] = d.open; }, true);
 
-function sendRevision(x, btn) {
+function sendRevision(x, btn, done) {
   var gaps = (x.result || {}).residual_gaps || [], dr = draftOf(x.id);
   var answers = gaps.map(function (g, i) { return { requirement: g.requirement, question: g.question, answer: (dr.a[i] || '').trim() }; })
                     .filter(function (a) { return a.answer; });
@@ -840,7 +858,7 @@ function sendRevision(x, btn) {
   if (!answers.length && !note) { toast('Nhập ít nhất một câu trả lời, chọn một mục trong kho, hoặc ghi yêu cầu sửa'); return; }
   btn.disabled = true; btn.textContent = 'Đang gửi...';
   api('requestRevision', x.id, { answers: answers, note: note }).then(function (it) {
-    delete drafts[x.id]; saveDrafts();
+    delete drafts[x.id]; saveDrafts(); if (done) done();
     items = items.map(function (y) { return y.id === it.id ? it : y; });
     toast(it.fire && !it.fire.ok ? 'Đã lưu yêu cầu, nhưng ' + it.fire.error : 'Đã gửi, Claude đang sửa CV');
     render(); refresh(true);
