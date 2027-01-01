@@ -773,7 +773,7 @@ function verRow_(vs, i) {
   var v = vs[i], prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
   return '<div class="ver"><div class="vh"><b>v' + esc(v.v) + '</b>' + (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
     (delta ? '<span class="delta ' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
-    (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="vlinks">' + (v.pdf ? '<a class="vchip" href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + (v.docx ? '<a class="vchip" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + '</div>') + '</div>';
+    (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">' + (v.purged ? 'Đã xoá file (job ẩn hoặc bị từ chối quá 30 ngày)' : 'Đã xoá file (chỉ giữ file của 3 bản gần nhất)') + '</small>' : '<div class="vlinks">' + (v.pdf ? '<a class="vchip" href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + (v.docx ? '<a class="vchip" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + '</div>') + '</div>';
 }
 /* Thẻ CV mới nhất: chạm thẻ hoặc nút Xem PDF để mở PDF; Trang ứng tuyển ngay cạnh; So sánh và bản cũ mở popup */
 function versionsCard(x, r) {
@@ -784,7 +784,7 @@ function versionsCard(x, r) {
   var head = '<div class="cvico">PDF</div><div class="cvt"><b>CV v' + esc(v0.v) + '</b>' + (v0.overall !== '' && v0.overall != null ? ' <span class="cvsc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + ' <i>' + esc(fd(v0.at || '').slice(0, 5)) + '</i>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><span class="chev">›</span>';
   var h = '<div class="card vcard">' + (v0.pdf ? '<a class="cvh" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">' + head + '</a>' : '<div class="cvh">' + head + '</div>') +
     '<div class="cvbtns">' + (link ? '<a class="btn sec" href="' + esc(link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link</button>') +
-    (v0.pdf ? '<a class="btn" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '<button class="btn" type="button" disabled>Chưa có PDF</button>') + '</div>';
+    (v0.pdf ? '<a class="btn" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '<button class="btn" type="button" disabled>' + (v0.purged ? 'Đã xoá file' : 'Chưa có PDF') + '</button>') + '</div>';
   var chips = '';
   if (v0.sig && v0.sig.length) chips += '<button type="button" class="vchip' + (o.sig ? ' on' : '') + '" data-k="sig">★ ' + v0.sig.length + ' dấu ấn</button>';
   if (x.cmp) chips += '<button type="button" class="vchip" id="cmpBtn">So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n) + '</button>';
