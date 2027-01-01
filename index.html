@@ -14,7 +14,7 @@
 <script>
 /* ==== Cài đặt: điền API_URL sau khi deploy Apps Script ==== */
 var API_URL   = 'https://script.google.com/macros/s/AKfycbxF5VF6UF8I0ka93rLzDVpwQLW_kHs7Ws8KR_cv7x1uwvuFK6dAgO1MRO00BULYzP0N/exec';     // https://script.google.com/macros/s/AKfy.../exec
-var APP_VERSION = '1.45.7'; // build 127
+var APP_VERSION = '1.46.0'; // build 128
 var CLIENT_ID = '417472649909-md591neu9olhb9sfckjueih2s83qr1at.apps.googleusercontent.com';   // dùng chung với app Chi tiêu
 </script>
 <style>
@@ -185,6 +185,15 @@ header h1{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stmenu{position:absolute;left:0;top:42px;width:220px;z-index:30;margin:0!important;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .stmenu button{display:flex!important;align-items:center;gap:10px}.stmenu button.cur{font-weight:700!important}.stmenu button b{margin-left:auto;color:var(--teal)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}.dot.st-1{background:#f59e5b}.dot.st-2{background:#2d8b8b}.dot.st-3,.dot.st-7{background:#a8a29e}.dot.st-4{background:#8b5cf6}.dot.st-5{background:#dc2626}.dot.st-6{background:#16a34a}
+.vcard .cvh{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;cursor:pointer}
+.cvico{width:42px;height:52px;border-radius:6px;border:1.5px solid var(--acc);display:grid;place-items:center;font:700 11px var(--sans);color:var(--teal);background:var(--teal2);flex:none}
+.cvt{flex:1;min-width:0}.cvt b{font-size:15.5px}.cvt i{font-style:normal;color:var(--mute);font-size:12.5px}.cvt small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.4}
+.cvt .vdelta{display:inline;margin:0;font-size:12.5px}
+.cvsc{display:inline-block;color:#fff!important;font:700 12.5px var(--sans);padding:2px 8px;border-radius:8px;background:var(--teal)}
+.cvsc.s-hi{background:#15803d}.cvsc.s-ok{background:#2d8b8b}.cvsc.s-mid{background:#d97706}.cvsc.s-lo{background:#b91c1c}.cvsc.s-poor{background:#7f1d1d}
+.cvbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.cvbtns .btn{width:100%!important;margin:0!important;text-align:center;text-decoration:none;min-height:46px;display:flex;align-items:center;justify-content:center;padding:10px 6px;box-sizing:border-box;font-size:14.5px}
+.cvbtns .btn.sec{background:none;border:1px solid var(--acc);color:var(--teal)}
+.hero2:has(.gapl){align-items:flex-start}.hero2:has(.gapl) .chev{align-self:center}.gapl{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.45;color:var(--ink)}.gapl li{margin:3px 0}
 .cmpbtn{display:block;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--acc);background:none;color:var(--teal);font:600 15px var(--sans);cursor:pointer}
 .sheet.cmp{padding-left:10px;padding-right:10px}.sheet.cmp .note{margin:0 4px}
 .chd,.cr{display:grid;grid-template-columns:.85fr 1fr 1fr;gap:6px;margin-top:6px}

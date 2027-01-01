@@ -527,10 +527,7 @@ function rescoring(x) { return /^(Chờ sửa|Đang sửa)$/.test(x.status) && !
 function topActions(x) {
   var c = x.cover, busy = c && /^(Chờ|Đang viết)$/.test(c.status), hasCv = (x.versions || []).length > 0;
   var vs = (x.versions || []).slice().sort(function (p, q) { return q.v - p.v; }), last = vs[0] || { docx: x.docx, pdf: x.pdf };
-  // Ba nút: Trang ứng tuyển · Tải CV · ⋯ (gom các thao tác ít dùng)
-  var h = '<div class="acts4">' + (/^https?:\/\//.test(x.link || '') ? '<a class="btn" href="' + esc(x.link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn" type="button" disabled>Không có link</button>') +
-    (last.pdf ? '<a class="btn sec" href="' + esc(last.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') +
-'</div>';
+  var h = '<div class="acts4"></div>';
   var cvTxt = busy ? 'Đang viết thư...' : c && c.status === 'Xong' ? 'Viết lại cover letter' : c && c.status === 'Lỗi' ? 'Thử lại cover letter' : 'Viết cover letter';
   var row2 = '<button class="btn sec" type="button" id="coverBtn"' + (busy || !hasCv ? ' disabled' : '') + '>' + cvTxt + '</button>' +
     (rescoring(x) ? '<button class="btn sec" type="button" disabled>Đang chấm lại...</button>' : x.status === 'Xong' && x.result ? '<button class="btn sec" type="button" id="rescoreOneBtn">Chấm lại</button>' : '');
@@ -645,13 +642,13 @@ function renderDetail(x) {
     h += '<div class="hero" id="fitOpen" role="button" tabindex="0"><div class="big ' + tone(x.overall) + '">' + esc(x.overall) + '<small>/10</small></div><div class="hv"><b>' + esc(x.overall !== '' ? bandOf(x.overall)[1] : (r.band || '')) + '</b>' + esc(r.verdict || '') + (r.required != null ? '<span class="hpct"><i>Bắt buộc <b>' + esc(r.required) + '%</b></i><i>Kinh nghiệm <b>' + esc(r.experience) + '%</b></i><i>Quy mô <b>' + esc(r.scope) + '%</b></i></span>' : '') + '<span class="hbtn">Xem đối chiếu JD ↔ CV ›</span></div></div>';
     if (qc && (qc.fails || []).length) h += '<div class="notice" style="color:var(--bad)"><b>Lỗi chất lượng còn lại:</b><ul class="sug">' + qc.fails.map(function (f) { return '<li>#' + esc(f.id) + ' ' + esc(f.name || '') + (f.fix ? ': ' + esc(f.fix) : '') + '</li>'; }).join('') + '</ul></div>';
   }
+  if (done && x.status !== 'Lỗi') h += versionsCard(x, r);
   h += ta;
   if (done && x.status !== 'Lỗi') {
-    h += versionsCard(x, r);
     var gaps = r.residual_gaps || [];
-    h += '<div class="card hero2" id="gapOpen" role="button" tabindex="0"><span class="n">' + gaps.length + '</span><div><b>Cải thiện CV</b><small>' + (x.revising ? 'Claude đang sửa theo câu trả lời đã gửi' : gaps.length ? gaps.length + ' câu hỏi gap · trả lời để chấm lại' : 'Không còn gap quan trọng · gửi yêu cầu sửa khác') + '</small></div><span class="chev">›</span></div>';
+    h += '<div class="card hero2" id="gapOpen" role="button" tabindex="0"><span class="n">' + gaps.length + '</span><div><b>Cải thiện CV</b><small>' + (x.revising ? 'Claude đang sửa theo câu trả lời đã gửi' : gaps.length ? gaps.length + ' câu hỏi gap · trả lời để chấm lại' : 'Không còn gap quan trọng · gửi yêu cầu sửa khác') + '</small>' + (gaps.length ? '<ul class="gapl">' + gaps.map(function (g) { return '<li>' + esc(g.requirement || '') + '</li>'; }).join('') + '</ul>' : '') + '</div><span class="chev">›</span></div>';
     var rows = '';
-    if ((r.suggestions || []).length) h += '<div class="card sugcard"><h3>Gợi ý tiếp theo</h3><ul class="sug">' + r.suggestions.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>';
+    if ((r.suggestions || []).length) rows += '<details class="lrow"><summary>Gợi ý cho phỏng vấn<small>' + r.suggestions.length + '</small></summary><ul class="sug">' + r.suggestions.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
     if ((r.changes || []).length) rows += '<details class="lrow"><summary>CV đã thay đổi gì</summary><ul class="sug">' + r.changes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
     if ((r.bank || []).length) rows += '<details class="lrow"><summary>Đã ghi vào kho kinh nghiệm<small>' + r.bank.length + '</small></summary><ul class="sug">' + r.bank.map(function (b) {
       var upd = /bổ sung/i.test(b.kind || '');
@@ -679,10 +676,11 @@ function renderDetail(x) {
   }
   $('backBtn').onclick = function () { goBack(); };
   wireTop(x);
+  if ($('oldBtn')) $('oldBtn').onclick = function () { openOld(x); };
   var go = $('gapOpen'); if (go) { go.onclick = function () { openGaps(x); }; go.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openGaps(x); } }; }
   if ($('moreBtn')) document.onclick = function (e) { var m = $('moreMenu'); if (m && moreOpen[x.id] && !e.target.closest('.morewrap')) { moreOpen[x.id] = false; m.classList.add('hide'); } var t = $('stageMenu'); if (t && !e.target.closest('.stwrap')) t.classList.add('hide'); };
   if ($('moreBtn')) $('moreBtn').onclick = function () { var t = $('stageMenu'); if (t) t.classList.add('hide'); moreOpen[x.id] = !moreOpen[x.id]; $('moreMenu').classList.toggle('hide', !moreOpen[x.id]); this.setAttribute('aria-expanded', !!moreOpen[x.id]); };
-  Array.prototype.forEach.call(d.querySelectorAll('.vchip[data-k]'), function (c) { c.onclick = function () { var o = verOpen[x.id] = verOpen[x.id] || {}, k = c.getAttribute('data-k'); var on = !o[k]; o.sig = false; o.old = false; o[k] = on; render(); }; });
+  Array.prototype.forEach.call(d.querySelectorAll('.vchip[data-k]'), function (c) { c.onclick = function () { var o = verOpen[x.id] = verOpen[x.id] || {}, k = c.getAttribute('data-k'); o[k] = !o[k]; render(); }; });
   var sb = $('stageBtn'), sm = $('stageMenu');
   if (sb) {
     sb.onclick = function () { var mm = $('moreMenu'); if (mm) { mm.classList.add('hide'); moreOpen[x.id] = false; } sm.classList.toggle('hide'); };
@@ -751,29 +749,43 @@ function roleOf(x) {
   var vs = (x.versions || []).slice().sort(function (p, q) { return q.v - p.v; });
   return vs.length && vs[0].role ? vs[0].role : '';
 }
-function versionsCard(x, r) {
+function verList_(x) {
   var vs = (x.versions || []).slice();
   if (!vs.length && (x.docx || x.pdf)) vs = [{ v: 1, overall: x.overall, docx: x.docx, pdf: x.pdf, at: x.updated || x.created }];
-  if (!vs.length) return '';
-  vs.sort(function (p, q) { return q.v - p.v; });
-  var v0 = vs[0], o = verOpen[x.id] || {};
-  var row = function (v, i) {
-    var prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
-    return '<div class="ver"><div class="vh"><b>v' + esc(v.v) + '</b>' + (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
-      (delta ? '<span class="delta ' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
-      (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="vlinks">' + (v.pdf ? '<a class="vchip" href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + (v.docx ? '<a class="vchip" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + '</div>') + '</div>';
-  };
-  var h = '<div class="card vcard"><div class="vtop"><b>CV v' + esc(v0.v) + '</b><span class="vm">' + esc(fd(v0.at || '').slice(0, 5)) + (v0.overall !== '' && v0.overall != null ? ' <span class="sc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + '</span></div>' +
-    (function () { var p = vs[1]; if (!p || v0.overall === '' || p.overall === '' || v0.overall == null || p.overall == null) return ''; var dd = Math.round((v0.overall - p.overall) * 10) / 10; return '<p class="vdelta ' + (dd > 0 ? 'up' : dd < 0 ? 'down' : '') + '">' + (dd > 0 ? '+' + dd : dd < 0 ? dd : '±0') + ' so với v' + esc(p.v) + ' (' + esc(p.overall) + ')</p>'; })() +
-    (v0.note ? '<p class="vnote">' + esc(v0.note) + '</p>' : '');
+  return vs.sort(function (p, q) { return q.v - p.v; });
+}
+function verRow_(vs, i) {
+  var v = vs[i], prev = vs[i + 1], delta = prev && v.overall !== '' && prev.overall !== '' ? Math.round((v.overall - prev.overall) * 10) / 10 : null;
+  return '<div class="ver"><div class="vh"><b>v' + esc(v.v) + '</b>' + (v.overall !== '' && v.overall != null ? '<span class="sc ' + tone(v.overall) + '">' + esc(v.overall) + '</span>' : '') +
+    (delta ? '<span class="delta ' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '+' : '') + delta + '</span>' : '') + '</div><small>' + esc(fd(v.at || '')) + (v.note ? ' · ' + esc(v.note) : '') + '</small>' +
+    (v.files_deleted && !v.docx && !v.pdf ? '<small class="note">Đã xoá file (chỉ giữ file của 3 bản gần nhất)</small>' : '<div class="vlinks">' + (v.pdf ? '<a class="vchip" href="' + esc(v.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '') + (v.docx ? '<a class="vchip" href="' + esc(v.docx) + '" target="_blank" rel="noopener">Tải .docx</a>' : '') + '</div>') + '</div>';
+}
+/* Thẻ CV mới nhất: chạm thẻ hoặc nút Xem PDF để mở PDF; Trang ứng tuyển ngay cạnh; So sánh và bản cũ mở popup */
+function versionsCard(x, r) {
+  var vs = verList_(x); if (!vs.length) return '';
+  var v0 = vs[0], o = verOpen[x.id] || {}, p = vs[1], link = /^https?:\/\//.test(x.link || '') ? x.link : '';
+  var dd = p && v0.overall !== '' && p.overall !== '' && v0.overall != null && p.overall != null ? Math.round((v0.overall - p.overall) * 10) / 10 : null;
+  var sub = [dd == null ? '' : '<span class="vdelta ' + (dd > 0 ? 'up' : dd < 0 ? 'down' : '') + '">' + (dd > 0 ? '+' + dd : dd < 0 ? dd : '±0') + ' so với v' + esc(p.v) + '</span>', v0.note ? esc(v0.note) : ''].filter(Boolean).join(' · ');
+  var head = '<div class="cvico">PDF</div><div class="cvt"><b>CV v' + esc(v0.v) + '</b>' + (v0.overall !== '' && v0.overall != null ? ' <span class="cvsc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + ' <i>' + esc(fd(v0.at || '').slice(0, 5)) + '</i>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><span class="chev">›</span>';
+  var h = '<div class="card vcard">' + (v0.pdf ? '<a class="cvh" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">' + head + '</a>' : '<div class="cvh">' + head + '</div>') +
+    '<div class="cvbtns">' + (v0.pdf ? '<a class="btn" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '<button class="btn" type="button" disabled>Chưa có PDF</button>') +
+    (link ? '<a class="btn sec" href="' + esc(link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link</button>') + '</div>';
   var chips = '';
   if (v0.sig && v0.sig.length) chips += '<button type="button" class="vchip' + (o.sig ? ' on' : '') + '" data-k="sig">★ ' + v0.sig.length + ' dấu ấn</button>';
   if (x.cmp) chips += '<button type="button" class="vchip" id="cmpBtn">So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n) + '</button>';
-  if (vs.length > 1) chips += '<button type="button" class="vchip' + (o.old ? ' on' : '') + '" data-k="old">' + (vs.length - 1) + ' bản cũ</button>';
+  if (vs.length > 1) chips += '<button type="button" class="vchip" id="oldBtn">' + (vs.length - 1) + ' bản cũ</button>';
   if (chips) h += '<div class="vchips">' + chips + '</div>';
   if (o.sig && v0.sig) h += '<ul class="sug vsig">' + v0.sig.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>';
-  if (o.old) h += '<div class="oldlist">' + vs.slice(1).map(function (v, j) { return row(v, j + 1); }).join('') + '</div>';
   return h + '</div>';
+}
+function openOld(x) {
+  if ($('oldSheet')) return;
+  var vs = verList_(x), sh = document.createElement('div'); sh.id = 'oldSheet'; sh.className = 'sheet sin';
+  sh.innerHTML = '<div class="fithd"><div class="sheethd"><b>Các bản CV cũ</b><span class="note">' + esc(x.title || '') + (x.company ? ' · ' + esc(x.company) : '') + '</span></div><button class="btn sec" type="button" id="oldClose">Đóng</button></div>' +
+    '<div class="oldlist">' + vs.slice(1).map(function (v, j) { return verRow_(vs, j + 1); }).join('') + '</div>';
+  document.body.appendChild(sh); document.body.classList.add('sheetopen');
+  var close = sheetHook(function () { sh.remove(); document.body.classList.remove('sheetopen'); });
+  $('oldClose').onclick = function () { close(); };
 }
 /* Popup "Cải thiện CV": câu hỏi gap, mục có trong kho, yêu cầu sửa khác, nút gửi */
 function openGaps(x) {
