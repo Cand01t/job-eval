@@ -418,8 +418,12 @@ function draftOf(id) {
 }
 function saveDrafts() { try { localStorage.setItem('drafts', JSON.stringify(drafts)); } catch (e) {} }
 
+// Đang tải dở mà có yêu cầu làm mới mới (bấm Làm mới, vừa xếp chấm lại) thì tải lại ngay khi lượt trước xong, không bỏ qua.
+// Lượt tải treo quá 25 giây thì coi như hỏng, cho phép tải lượt mới.
+var refreshAgain = false, loadingAt = 0;
 function refresh(quiet) {
-  if (loading) return; loading = true;
+  if (loading && Date.now() - loadingAt < 25000) { refreshAgain = true; if (!quiet) $('syncPill').classList.remove('hide'); return; }
+  loading = true; loadingAt = Date.now(); refreshAgain = false;
   if (!quiet) $('syncPill').classList.remove('hide');
   api('list').then(function (r) {
     items = r || []; itemsFresh = true; try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
@@ -428,11 +432,22 @@ function refresh(quiet) {
     if (openId && f && f.tagName === 'TEXTAREA' && $('detail').contains(f)) return;   // đang gõ thì không vẽ lại
     render();
   }).catch(function (e) { if (!quiet) toast('Không tải được danh sách: ' + e.message); })
-    .then(function () { loading = false; $('syncPill').classList.add('hide'); schedule(); });
+    .then(function () { loading = false; $('syncPill').classList.add('hide'); if (refreshAgain) { refreshAgain = false; return refresh(true); } schedule(); });
 }
+// Có job đang chấm / đang sửa / chờ: hỏi lại mỗi 20 giây để thấy kết quả sớm; chỉ có việc chờ khác (cover letter) thì 60 giây
 function schedule() {
   clearTimeout(pollTimer);
-  if ((pending() || coverBusy()) && document.visibilityState === 'visible') pollTimer = setTimeout(function () { refresh(true); }, 60000);
+  if (document.visibilityState !== 'visible') return;
+  if (pending()) pollTimer = setTimeout(function () { refresh(true); }, 20000);
+  else if (coverBusy()) pollTimer = setTimeout(function () { refresh(true); }, 60000);
+}
+// Máy chủ trả lại job vừa đổi (xếp chấm lại, gửi sửa…): cập nhật ngay trên máy, không chờ tải cả danh sách
+function putItem(it) {
+  if (!it || !it.id) return;
+  var i = items.map(function (x) { return x.id; }).indexOf(it.id);
+  if (i >= 0) items[i] = Object.assign({}, items[i], it); else items.unshift(it);
+  try { localStorage.setItem('queue', JSON.stringify(items)); } catch (e) {}
+  render();
 }
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(true); else clearTimeout(pollTimer); });
 
@@ -581,7 +596,7 @@ function wireTop(x) {
     clearTimeout(rb.disarm); rb.disabled = true; rb.textContent = 'Đang gửi...';
     api('rescoreOne', x.id).then(function (r) {
       toast(r.fire && !r.fire.ok ? 'Đã xếp chấm lại. Chưa gọi được Claude ngay, app tự gọi lại sau ít phút' : 'Đã xếp chấm lại job này theo skill mới nhất');
-      refresh(true);
+      putItem(r); refresh(true);
     }).catch(function (e) { toast(e.message); render(); });
   };
   var fbT = $('coverFb'), fbB = $('coverFbGo');
@@ -926,7 +941,7 @@ function jdBox(x) {
 }
 
 function act(p, msg) {
-  return p.then(function () { toast(msg); refresh(true); }).catch(function (e) { toast(e.message); render(); });
+  return p.then(function (r) { toast(msg); if (r && r.id) putItem(r); refresh(true); }).catch(function (e) { toast(e.message); render(); });
 }
 
 $('list').onclick = function (e) {
