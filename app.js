@@ -613,7 +613,7 @@ function renderDetail(x) {
   var ta = topActions(x);
   // Đầu trang gọn: tên, một dòng công ty · lương · ngày, trạng thái dạng nút nhỏ, một câu "cần"
   var meta = [x.company, 'gửi ' + fd(x.created)].filter(Boolean).map(esc).join(' · ');
-  var facts = [['Lương', x.salary || 'không có thông tin'], ['Loại vai trò', roleOf(x)], ['Báo cáo cho', x.reportsTo], ['Chức năng quản lý', x.team]].filter(function (f) { return f[1]; });
+  var facts = [['Lương', x.salary || 'không có thông tin'], ['Loại vai trò', roleOf(x)], ['Báo cáo cho', x.reportsTo], ['Chức năng quản lý', x.team || (x.hasJD ? 'Cần xác nhận' : '')]].filter(function (f) { return f[1]; });
   var factsHtml = '<dl class="jfacts">' + facts.map(function (f) { return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
   h += '<div class="jhead"><h2>' + (/^https?:\/\//.test(x.link || '') ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.title || 'Job') + ' <span class="ext">↗</span></a>' : esc(x.title || 'Job')) + '</h2><p class="jmeta">' + meta + '</p>' +
        (done && !rescoring(x) ? '<span class="stwrap"><button type="button" class="stchip st-' + STAGES.indexOf(cur) + '" id="stageBtn">' + esc(cur) + '</button><div class="moremenu stmenu hide" id="stageMenu">' + STAGES.filter(function (s) { return s !== 'Chờ'; }).map(function (s) { return '<button type="button" data-s="' + esc(s) + '"' + (s === cur ? ' class="cur"' : '') + '><i class="dot st-' + STAGES.indexOf(s) + '"></i>' + esc(s) + (s === cur ? '<b>✓</b>' : '') + '</button>'; }).join('') + '</div></span>' : pill(x)) +
