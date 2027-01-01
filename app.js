@@ -768,8 +768,8 @@ function versionsCard(x, r) {
   var sub = [dd == null ? '' : '<span class="vdelta ' + (dd > 0 ? 'up' : dd < 0 ? 'down' : '') + '">' + (dd > 0 ? '+' + dd : dd < 0 ? dd : '±0') + ' so với v' + esc(p.v) + '</span>', v0.note ? esc(v0.note) : ''].filter(Boolean).join(' · ');
   var head = '<div class="cvico">PDF</div><div class="cvt"><b>CV v' + esc(v0.v) + '</b>' + (v0.overall !== '' && v0.overall != null ? ' <span class="cvsc ' + tone(v0.overall) + '">' + esc(v0.overall) + '</span>' : '') + ' <i>' + esc(fd(v0.at || '').slice(0, 5)) + '</i>' + (sub ? '<small>' + sub + '</small>' : '') + '</div><span class="chev">›</span>';
   var h = '<div class="card vcard">' + (v0.pdf ? '<a class="cvh" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">' + head + '</a>' : '<div class="cvh">' + head + '</div>') +
-    '<div class="cvbtns">' + (v0.pdf ? '<a class="btn" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '<button class="btn" type="button" disabled>Chưa có PDF</button>') +
-    (link ? '<a class="btn sec" href="' + esc(link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link</button>') + '</div>';
+    '<div class="cvbtns">' + (link ? '<a class="btn sec" href="' + esc(link) + '" target="_blank" rel="noopener">Trang ứng tuyển</a>' : '<button class="btn sec" type="button" disabled>Không có link</button>') +
+    (v0.pdf ? '<a class="btn" href="' + esc(v0.pdf) + '" target="_blank" rel="noopener">Xem PDF</a>' : '<button class="btn" type="button" disabled>Chưa có PDF</button>') + '</div>';
   var chips = '';
   if (v0.sig && v0.sig.length) chips += '<button type="button" class="vchip' + (o.sig ? ' on' : '') + '" data-k="sig">★ ' + v0.sig.length + ' dấu ấn</button>';
   if (x.cmp) chips += '<button type="button" class="vchip" id="cmpBtn">So sánh v' + esc(x.cmp.o) + ' → v' + esc(x.cmp.n) + '</button>';
